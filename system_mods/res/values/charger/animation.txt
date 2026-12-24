@@ -1,0 +1,7 @@
+animation: 3 2 charger/battery_scale
+frame: 750 0 14
+frame: 750 0 34
+frame: 750 0 54
+frame: 750 0 74
+frame: 750 0 94
+frame: 750 0 100

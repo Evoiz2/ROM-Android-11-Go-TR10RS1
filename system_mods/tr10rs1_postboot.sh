@@ -1,0 +1,162 @@
+#!/system/bin/sh
+# Post-boot setup para Canaima TR10RS1 (Android 11 Go + Kernel 6.6 LTS)
+# 1) Enlaza USB ConfigFS (dwc3.0.auto) y mantiene ADB USB + Wi-Fi (5555) activo
+# 2) Carga módulos de cámara AtomISP2400 + sensores OV2680 / GC0310
+# 3) Aplica optimizaciones Go 1 GB RAM (WebView single-process, ActivityManager, Doze, animaciones, permisos)
+# 4) Verifica registro de Intel Houdini 11 (ARMv7 + ARM64) en binfmt_misc y desactiva Wi-Fi power_save
+# 5) Configura AdGuard DNS sin consumo de RAM y reaplica rutas ALSA bytcr-rt5640 (altavoces + HP + DMIC1)
+
+stop powerbtnd 2>/dev/null || true
+stop thermal-daemon 2>/dev/null || true
+stop rtk_hciattach 2>/dev/null || true
+
+# 1) Activar USB ConfigFS (ADB) INMEDIATAMENTE con detección dinámica de UDC
+setprop service.adb.tcp.port 5555
+UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+if [ -n "$UDC" ]; then
+    setprop sys.usb.controller "$UDC"
+    setprop sys.usb.configfs 1
+    setprop persist.sys.usb.config adb
+    setprop sys.usb.config adb
+    start adbd 2>/dev/null || true
+    sleep 1
+    if [ -z "$(cat /config/usb_gadget/g1/UDC 2>/dev/null)" ]; then
+        if [ ! -L /config/usb_gadget/g1/configs/b.1/f1 ]; then
+            echo adb > /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration 2>/dev/null || true
+            ln -s /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1 2>/dev/null || true
+        fi
+        echo "$UDC" > /config/usb_gadget/g1/UDC 2>/dev/null || true
+    fi
+fi
+
+# 2) Cargar módulos de cámara AtomISP2400 + sensores OV2680 / GC0310 tras montar /system/lib/firmware
+if [ ! -e /dev/video0 ]; then
+    modprobe ov2680 2>/dev/null || true
+    modprobe atomisp-gc0310 2>/dev/null || true
+    modprobe atomisp 2>/dev/null || true
+fi
+
+# 3) Aplicar ajustes de sistema cuando ActivityManager / SettingsProvider estén listos
+i=0
+while [ $i -lt 60 ]; do
+    if settings put global device_provisioned 1 2>/dev/null; then
+        settings put secure user_setup_complete 1
+        settings put global adb_enabled 1
+        settings put global development_settings_enabled 1
+        settings put global enable_freeform_support 0
+        if [ "$(settings get global tr10rs1_a11_init)" != "1" ]; then
+            settings put global window_animation_scale 0.25
+            settings put global transition_animation_scale 0.25
+            settings put global animator_duration_scale 0.35
+            settings put global webview_multiprocess 0
+            settings put global activity_manager_constants "max_cached_processes=4,content_provider_retain_time=10000,service_max_inactivity=600000"
+            settings put secure location_mode 0
+            settings put secure screensaver_enabled 0
+            settings put global wifi_networks_available_notification_on 0
+            settings put global wifi_sleep_policy 2
+            settings put global device_idle_constants "light_after_inactive_to=120000,light_pre_idle_to=180000,light_idle_to=300000,inactive_to=300000,sensing_to=60000,locating_to=15000,motion_inactive_to=180000,idle_after_inactive_to=300000"
+            settings put system screen_off_timeout 60000
+            settings put system accelerometer_rotation 1
+            setprop persist.sys.timezone America/Caracas
+            settings put global tr10rs1_a11_init 1
+        fi
+        # Desactivar WebView multiprocess real (detiene webview_zygote y ahorra ~15-20 MB PSS)
+        cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
+        # Fijar Rootless Launcher3 Go como lanzador por defecto si está instalado
+        cmd package set-home-activity amirz.rootless.nexuslauncher/com.android.launcher3.Launcher >/dev/null 2>&1 || true
+        # Conceder permisos de almacenamiento a Galería AOSP
+        pm grant com.android.gallery3d android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
+        pm grant com.android.gallery3d android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
+        # Evitar que Aurora Store quede residente en segundo plano (~23 MB RAM)
+        cmd appops set com.aurora.store RUN_IN_BACKGROUND ignore 2>/dev/null || true
+        break
+    fi
+    sleep 2
+    i=$((i + 1))
+done
+
+# 4) Reasegurar ADB TCP 5555, Wi-Fi sin power_save e Intel Houdini 11 (ARMv7 + ARM64) en binfmt_misc
+setprop service.adb.tcp.port 5555
+iw dev wlan0 set power_save off 2>/dev/null || true
+if [ "$(getprop persist.sys.nativebridge)" != "1" ]; then
+    setprop persist.sys.nativebridge 1
+fi
+[ -d /proc/sys/fs/binfmt_misc ] || mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
+if [ ! -e /proc/sys/fs/binfmt_misc/arm_exe ] && [ -r /system/etc/binfmt_misc/arm_exe ]; then
+    cat /system/etc/binfmt_misc/arm_exe > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
+    cat /system/etc/binfmt_misc/arm_dyn > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
+fi
+if [ ! -e /proc/sys/fs/binfmt_misc/arm64_exe ] && [ -r /system/etc/binfmt_misc/arm64_exe ]; then
+    cat /system/etc/binfmt_misc/arm64_exe > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
+    cat /system/etc/binfmt_misc/arm64_dyn > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
+fi
+
+# 5) AdGuard DNS por defecto para todas las redes Wi-Fi (0 MB RAM, desactivable con persist.tr10rs1.adguard_dns=0)
+if [ "$(getprop persist.tr10rs1.adguard_dns)" != "0" ]; then
+    iptables -t nat -C OUTPUT ! -o lo -p udp --dport 53 -j DNAT --to-destination 94.140.15.15:53 2>/dev/null || {
+        iptables -t nat -A OUTPUT ! -o lo -p udp --dport 53 -m statistic --mode nth --every 2 --packet 0 -j DNAT --to-destination 94.140.14.14:53 2>/dev/null || true
+        iptables -t nat -A OUTPUT ! -o lo -p udp --dport 53 -j DNAT --to-destination 94.140.15.15:53 2>/dev/null || true
+        iptables -t nat -A OUTPUT ! -o lo -p tcp --dport 53 -j DNAT --to-destination 94.140.14.14:53 2>/dev/null || true
+    }
+    ip6tables -t nat -C OUTPUT ! -o lo -p udp --dport 53 -j DNAT --to-destination "[2a10:50c0::ad2:ff]:53" 2>/dev/null || {
+        ip6tables -t nat -A OUTPUT ! -o lo -p udp --dport 53 -m statistic --mode nth --every 2 --packet 0 -j DNAT --to-destination "[2a10:50c0::ad1:ff]:53" 2>/dev/null || true
+        ip6tables -t nat -A OUTPUT ! -o lo -p udp --dport 53 -j DNAT --to-destination "[2a10:50c0::ad2:ff]:53" 2>/dev/null || true
+        ip6tables -t nat -A OUTPUT ! -o lo -p tcp --dport 53 -j DNAT --to-destination "[2a10:50c0::ad1:ff]:53" 2>/dev/null || true
+    }
+fi
+
+# 6) Reaplicar rutas ALSA bytcr-rt5640 (SSP0/modem_out -> AIF1 -> Stereo Speaker + HP + DMIC1 IN1P)
+if [ -r /proc/asound/card0/id ] && [ "$(cat /proc/asound/card0/id)" = "bytcrrt5640" ]; then
+    alsa_amixer -c 0 cset name='media0_out mix 0 media0_in Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='media0_out mix 0 media1_in Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='media0_in Gain 0 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='media0_in Gain 0 Volume' 0,0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='media1_in Gain 0 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='media1_in Gain 0 Volume' 0,0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='pcm0_in Gain 0 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='pcm0_in Gain 0 Volume' 0,0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='modem_out mix 0 pcm0_in Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='modem_out Gain 0 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='modem_out Gain 0 Volume' 0,0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='modem_in Gain 0 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='modem_in Gain 0 Volume' 0,0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='DAC MIXL INF1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='DAC MIXR INF1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Stereo DAC MIXL DAC L1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Stereo DAC MIXR DAC R1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='DAC1 Playback Volume' 175,175 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='SPK MIXL DAC L1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='SPK MIXR DAC R1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='SPOL MIX SPKVOL L Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='SPOR MIX SPKVOL R Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Speaker Channel Switch' on,on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Speaker L Playback Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Speaker R Playback Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Speaker Playback Volume' 35,35 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Speaker Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='OUT MIXL DAC L1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='OUT MIXR DAC R1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='HPO MIX HPVOL Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='HPO MIX DAC1 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='HP Playback Volume' 31,31 >/dev/null 2>&1
+    # Internal digital microphone (DMIC1 on IN1P -> SSP0 modem_in -> pcm1_out)
+    alsa_amixer -c 0 cset name='pcm1_out mix 0 modem_in Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='pcm1_out Gain 0 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='pcm1_out Gain 0 Volume' 0,0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Stereo ADC2 Mux' 0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Stereo ADC MIXL ADC1 Switch' off >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Stereo ADC MIXR ADC1 Switch' off >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Stereo ADC MIXL ADC2 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Stereo ADC MIXR ADC2 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC L2 Mux' 0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC R2 Mux' 0 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC MIXL ADC1 Switch' off >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC MIXR ADC1 Switch' off >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC MIXL ADC2 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC MIXR ADC2 Switch' on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='ADC Capture Switch' on,on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='ADC Capture Volume' 90,90 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC Capture Switch' on,on >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Mono ADC Capture Volume' 85,85 >/dev/null 2>&1
+    alsa_amixer -c 0 cset name='Internal Mic Switch' on >/dev/null 2>&1
+fi

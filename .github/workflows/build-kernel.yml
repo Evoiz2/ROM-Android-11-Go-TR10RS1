@@ -1,0 +1,47 @@
+name: Build Kernel 6.6 LTS Android 11 (TR10RS1)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-kernel:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev zlib1g-dev acpica-tools cpio lzop xz-utils zstd build-essential gcc-10-multilib clang lld llvm python3 ccache
+
+      - name: Restore ccache for kernel build
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-k66-a11-clang-${{ hashFiles('kernel/**', 'scripts/build_kernel.sh') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-k66-a11-clang-
+
+      - name: Build Kernel 6.6 LTS + ACPI SSDT
+        env:
+          CC_BIN: clang
+          LLVM: "1"
+          USE_CCACHE: "1"
+          CCACHE_DIR: /home/runner/.cache/ccache
+          CCACHE_COMPRESS: "1"
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          KBUILD_BUILD_TIMESTAMP: "Thu Jan 1 00:00:00 UTC 1970"
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          ccache -M 2G
+          ccache -z
+          chmod +x scripts/build_kernel.sh
+          ./scripts/build_kernel.sh
+
+      - name: Upload compiled kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tr10rs1-kernel-6.6-a11
+          path: out/kernel_out
+          retention-days: 7

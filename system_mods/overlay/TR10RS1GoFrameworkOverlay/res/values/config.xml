@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tablet solo Wi-Fi -->
+    <bool name="config_voice_capable">false</bool>
+    <bool name="config_sms_capable">false</bool>
+
+    <!-- UI y animaciones ultraligeras para Atom Z3735F + 1 GB RAM (Android 11 Go) -->
+    <bool name="config_animateScreenLights">true</bool>
+    <bool name="config_enableWallpaperService">true</bool>
+    <bool name="config_dozeAfterScreenOff">false</bool>
+    <bool name="config_enableAutoPowerModes">true</bool>
+
+    <!-- Desbloquear rotación automática (Bliss OS 14 activa config_forceDefaultOrientation=true por defecto) -->
+    <bool name="config_forceDefaultOrientation">false</bool>
+    <bool name="config_allowAllRotations">true</bool>
+
+    <!-- Desactivar ventanas flotantes (freeform), multi-ventana y multi-usuario (ahorra RAM y limpia Recents) -->
+    <bool name="config_freeformWindowManagement">false</bool>
+    <bool name="config_supportsMultiWindow">false</bool>
+    <bool name="config_enableMultiUserUI">false</bool>
+    <integer name="config_multiuserMaximumUsers">1</integer>
+
+    <!-- Navegación clásica 3 botones (100% compatible con Rootless Launcher3 Go sin Quickstep) -->
+    <integer name="config_navBarInteractionMode">0</integer>
+    <bool name="config_showNavigationBar">true</bool>
+
+    <!-- Recents optimizado para 1 GB RAM: modo low-RAM + 16-bit RGB_565 + miniaturas 0.25/0.20 -->
+    <bool name="config_lowRamTaskSnapshotsAndRecents">true</bool>
+    <bool name="config_hasRecents">true</bool>
+    <bool name="config_use16BitTaskSnapshotPixelFormat">true</bool>
+    <item name="config_highResTaskSnapshotScale" format="float" type="dimen">0.25</item>
+    <item name="config_lowResTaskSnapshotScale" format="float" type="dimen">0.20</item>
+
+    <!-- Jack 3.5mm detectado mediante /dev/input/event (SUS GPIO 27 en bytcr_rt5640) -->
+    <bool name="config_useDevInputEventForAudioJack">true</bool>
+
+    <!-- Ahorrar RAM en buffers de debug Wi-Fi -->
+    <bool translatable="false" name="config_wifi_enable_wifi_firmware_debugging">false</bool>
+    <integer translatable="false" name="config_wifi_logger_ring_buffer_verbose_size_limit_kb">64</integer>
+</resources>

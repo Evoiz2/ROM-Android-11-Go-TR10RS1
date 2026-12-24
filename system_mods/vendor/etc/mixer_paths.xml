@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mixer>
+  <!-- TR10RS1 Intel Bay Trail SST (SSP0/modem_out -> RT5640 AIF1, 25MHz MCLK) for Linux 4.19 bytcr-rt5640 -->
+  <ctl name="media0_out mix 0 media0_in Switch" value="1" />
+  <ctl name="media0_out mix 0 media1_in Switch" value="1" />
+  <ctl name="media0_in Gain 0 Switch" value="1" />
+  <ctl name="media0_in Gain 0 Volume" value="0" />
+  <ctl name="media1_in Gain 0 Switch" value="1" />
+  <ctl name="media1_in Gain 0 Volume" value="0" />
+  <ctl name="pcm0_in Gain 0 Switch" value="1" />
+  <ctl name="pcm0_in Gain 0 Volume" value="0" />
+  <ctl name="modem_out mix 0 pcm0_in Switch" value="1" />
+  <ctl name="modem_out Gain 0 Switch" value="1" />
+  <ctl name="modem_out Gain 0 Volume" value="0" />
+  <ctl name="modem_in Gain 0 Switch" value="1" />
+  <ctl name="modem_in Gain 0 Volume" value="0" />
+  <ctl name="pcm1_out mix 0 modem_in Switch" value="1" />
+  <ctl name="pcm1_out Gain 0 Switch" value="1" />
+  <ctl name="pcm1_out Gain 0 Volume" value="0" />
+
+  <!-- Digital DAC1 (AIF1 / INF1) path -->
+  <ctl name="DAC MIXL INF1 Switch" value="1" />
+  <ctl name="DAC MIXR INF1 Switch" value="1" />
+  <ctl name="Stereo DAC MIXL DAC L1 Switch" value="1" />
+  <ctl name="Stereo DAC MIXR DAC R1 Switch" value="1" />
+  <ctl name="DAC1 Playback Volume" value="175" />
+
+  <!-- Speaker analog path -->
+  <ctl name="SPK MIXL DAC L1 Switch" value="1" />
+  <ctl name="SPK MIXR DAC R1 Switch" value="1" />
+  <ctl name="SPOL MIX SPKVOL L Switch" value="1" />
+  <ctl name="SPOR MIX SPKVOL R Switch" value="1" />
+  <ctl name="Speaker Playback Volume" value="35" />
+  <ctl name="Speaker Channel Switch" value="1" />
+  <ctl name="Speaker L Playback Switch" value="1" />
+  <ctl name="Speaker R Playback Switch" value="1" />
+  <ctl name="Speaker Switch" value="1" />
+
+  <!-- Headphone analog path -->
+  <ctl name="OUT MIXL DAC L1 Switch" value="1" />
+  <ctl name="OUT MIXR DAC R1 Switch" value="1" />
+  <ctl name="HPO MIX HPVOL Switch" value="1" />
+  <ctl name="HPO MIX DAC1 Switch" value="1" />
+  <ctl name="HP Playback Volume" value="31" />
+  <ctl name="HP Channel Switch" value="0" />
+  <ctl name="HP L Playback Switch" value="0" />
+  <ctl name="HP R Playback Switch" value="0" />
+  <ctl name="Headphone Switch" value="0" />
+
+  <!-- Internal digital microphone (DMIC1 on IN1P, hardware-verified on TR10RS1) -->
+  <ctl name="Stereo ADC2 Mux" value="DMIC1" />
+  <ctl name="Stereo ADC MIXL ADC1 Switch" value="0" />
+  <ctl name="Stereo ADC MIXR ADC1 Switch" value="0" />
+  <ctl name="Stereo ADC MIXL ADC2 Switch" value="1" />
+  <ctl name="Stereo ADC MIXR ADC2 Switch" value="1" />
+  <ctl name="Mono ADC L2 Mux" value="DMIC L1" />
+  <ctl name="Mono ADC R2 Mux" value="DMIC R1" />
+  <ctl name="Mono ADC MIXL ADC1 Switch" value="0" />
+  <ctl name="Mono ADC MIXR ADC1 Switch" value="0" />
+  <ctl name="Mono ADC MIXL ADC2 Switch" value="1" />
+  <ctl name="Mono ADC MIXR ADC2 Switch" value="1" />
+  <ctl name="ADC Capture Switch" value="1" />
+  <ctl name="ADC Capture Volume" value="90" />
+  <ctl name="Mono ADC Capture Switch" value="1" />
+  <ctl name="Mono ADC Capture Volume" value="85" />
+  <ctl name="Internal Mic Switch" value="1" />
+
+  <path name="speaker">
+    <ctl name="Headphone Switch" value="0" />
+    <ctl name="HP Channel Switch" value="0" />
+    <ctl name="HP L Playback Switch" value="0" />
+    <ctl name="HP R Playback Switch" value="0" />
+    <ctl name="Speaker Channel Switch" value="1" />
+    <ctl name="Speaker L Playback Switch" value="1" />
+    <ctl name="Speaker R Playback Switch" value="1" />
+    <ctl name="Speaker Switch" value="1" />
+  </path>
+
+  <path name="headphone">
+    <ctl name="Speaker Switch" value="0" />
+    <ctl name="HP Channel Switch" value="1" />
+    <ctl name="HP L Playback Switch" value="1" />
+    <ctl name="HP R Playback Switch" value="1" />
+    <ctl name="Headphone Switch" value="1" />
+  </path>
+
+  <path name="dock">
+    <ctl name="HP Channel Switch" value="1" />
+    <ctl name="HP L Playback Switch" value="1" />
+    <ctl name="HP R Playback Switch" value="1" />
+    <ctl name="Headphone Switch" value="1" />
+  </path>
+
+  <path name="main-mic">
+    <ctl name="pcm1_out mix 0 modem_in Switch" value="1" />
+    <ctl name="pcm1_out Gain 0 Switch" value="1" />
+    <ctl name="pcm1_out Gain 0 Volume" value="0" />
+    <ctl name="modem_in Gain 0 Switch" value="1" />
+    <ctl name="modem_in Gain 0 Volume" value="0" />
+    <ctl name="Stereo ADC2 Mux" value="DMIC1" />
+    <ctl name="Stereo ADC MIXL ADC1 Switch" value="0" />
+    <ctl name="Stereo ADC MIXR ADC1 Switch" value="0" />
+    <ctl name="Stereo ADC MIXL ADC2 Switch" value="1" />
+    <ctl name="Stereo ADC MIXR ADC2 Switch" value="1" />
+    <ctl name="Mono ADC L2 Mux" value="DMIC L1" />
+    <ctl name="Mono ADC R2 Mux" value="DMIC R1" />
+    <ctl name="Mono ADC MIXL ADC2 Switch" value="1" />
+    <ctl name="Mono ADC MIXR ADC2 Switch" value="1" />
+    <ctl name="ADC Capture Switch" value="1" />
+    <ctl name="ADC Capture Volume" value="90" />
+    <ctl name="Internal Mic Switch" value="1" />
+  </path>
+
+  <path name="main-mic-left">
+    <ctl name="Stereo ADC2 Mux" value="DMIC1" />
+    <ctl name="Stereo ADC MIXL ADC2 Switch" value="1" />
+    <ctl name="Stereo ADC MIXR ADC2 Switch" value="1" />
+    <ctl name="ADC Capture Switch" value="1" />
+    <ctl name="ADC Capture Volume" value="90" />
+    <ctl name="Internal Mic Switch" value="1" />
+  </path>
+
+  <path name="main-mic-top">
+    <ctl name="Stereo ADC2 Mux" value="DMIC1" />
+    <ctl name="Stereo ADC MIXL ADC2 Switch" value="1" />
+    <ctl name="Stereo ADC MIXR ADC2 Switch" value="1" />
+    <ctl name="ADC Capture Switch" value="1" />
+    <ctl name="ADC Capture Volume" value="90" />
+    <ctl name="Internal Mic Switch" value="1" />
+  </path>
+</mixer>

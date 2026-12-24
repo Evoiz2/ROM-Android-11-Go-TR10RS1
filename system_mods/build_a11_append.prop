@@ -1,0 +1,104 @@
+# ==============================================================================
+# Propiedades adicionales Android 11 Go (API 30, x86_64 + Houdini 11) para TR10RS1
+# Se fusionan al final de /system/build.prop reemplazando duplicados
+# ==============================================================================
+
+# --- Identidad del dispositivo ---
+ro.product.model=TR10RS1
+ro.product.brand=Canaima
+ro.product.device=TR10RS1_1
+ro.product.board=baylake
+ro.product.manufacturer=ECS
+ro.product.locale=es-ES
+persist.sys.timezone=America/Caracas
+ro.build.characteristics=tablet
+ro.carrier=wifi-only
+ro.radio.noril=yes
+ro.setupwizard.mode=DISABLED
+
+# --- Intel Houdini 11 Native Bridge (armeabi-v7a + arm64-v8a sobre Atom Z3735F SSE4.2) ---
+ro.product.cpu.abilist=x86_64,x86,arm64-v8a,armeabi-v7a,armeabi
+ro.product.cpu.abilist32=x86,armeabi-v7a,armeabi
+ro.product.cpu.abilist64=x86_64,arm64-v8a
+ro.dalvik.vm.native.bridge=libhoudini.so
+ro.enable.native.bridge.exec=1
+ro.enable.native.bridge.exec64=1
+ro.dalvik.vm.isa.arm=x86
+ro.dalvik.vm.isa.arm64=x86_64
+persist.sys.nativebridge=1
+
+# --- Perfil optimizado Android 11 Go para 1 GB RAM (ZRAM LZ4 768 MiB + PSI LMKD) ---
+ro.config.low_ram=true
+ro.lmk.use_psi=true
+ro.lmk.use_minfree_levels=false
+ro.lmk.psi_partial_stall_ms=70
+ro.lmk.psi_complete_stall_ms=700
+ro.lmk.thrashing_limit=30
+ro.lmk.thrashing_limit_decay=50
+ro.lmk.swap_free_low_percentage=20
+ro.lmk.swap_util_max=90
+ro.lmk.kill_heaviest_task=true
+ro.lmk.kill_timeout_ms=100
+ro.sys.fw.bg_apps_limit=4
+ro.config.max_starting_bg=2
+ro.sys.sdcardfs=false
+
+# --- ART / Dalvik Heap (1 GB RAM, x86_64 Go) ---
+dalvik.vm.heapstartsize=8m
+dalvik.vm.heapgrowthlimit=96m
+dalvik.vm.heapsize=256m
+dalvik.vm.heaptargetutilization=0.75
+dalvik.vm.heapminfree=512k
+dalvik.vm.heapmaxfree=4m
+dalvik.vm.dex2oat-threads=2
+dalvik.vm.image-dex2oat-threads=2
+dalvik.vm.boot-dex2oat-threads=3
+dalvik.vm.background-dex2oat-threads=1
+dalvik.vm.dex2oat-minidebuginfo=false
+dalvik.vm.minidebuginfo=false
+
+# --- Estrategia de compilación ART (Go: mínimo peso en /data y menor uso de RAM) ---
+pm.dexopt.install=quicken
+pm.dexopt.bg-dexopt=speed-profile
+pm.dexopt.shared=quicken
+
+# --- HWUI & SurfaceFlinger (Bay Trail Gen7 + 1280x800 + 1 GB RAM) ---
+ro.surface_flinger.use_color_management=false
+ro.surface_flinger.supports_background_blur=0
+persist.sys.sf.disable_blurs=1
+ro.hwui.texture_cache_size=16
+ro.hwui.layer_cache_size=8
+ro.hwui.r_buffer_cache_size=2
+ro.hwui.path_cache_size=8
+ro.hwui.drop_shadow_cache_size=2
+ro.hwui.gradient_cache_size=0.5
+ro.hwui.text_small_cache_width=512
+ro.hwui.text_small_cache_height=256
+ro.hwui.text_large_cache_width=1024
+ro.hwui.text_large_cache_height=512
+
+# --- WebView, Logs & Depuración (ADB abierto sin RSA para depuración de hardware) ---
+persist.sys.webview.vmsize=160000000
+persist.logd.size=65536
+profiler.force_disable_err_rpt=1
+profiler.force_disable_ulog=1
+ro.secure=0
+ro.adb.secure=0
+ro.debuggable=1
+persist.sys.usb.config=adb
+service.adb.tcp.port=5555
+
+# --- Acelerómetro Bosch BMA222E (order=102 intercambia X/Y -> place_a=6) ---
+ro.iio.accel.quirks=no-trig
+ro.iio.accel.order=102
+config.override_forced_orient=true
+
+# --- Suspensión profunda Bay Trail s2idle / S0i3 ---
+sleep.state=mem
+
+# --- Cámaras nativas AtomISP2400 (0=trasera OV2680 /dev/video0, 1=frontal GC0310 /dev/video1) ---
+hal.camera.0=0,0
+hal.camera.1=1,0
+
+# --- Video decode (VAAPI i965 H.264): descartar frames tardíos para mantener fluidez A/V ---
+sys.media.vdec.drop=1

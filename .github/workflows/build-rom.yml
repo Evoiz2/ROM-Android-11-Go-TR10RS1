@@ -1,0 +1,114 @@
+name: Build ROM Android 11 Go (TR10RS1)
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_artifact_run_id:
+        description: 'Optional: run_id from Build Kernel 6.6 to reuse prebuilt kernel (leave empty to build kernel)'
+        required: false
+        default: ''
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-rom:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build RRO Framework Overlay (uses preinstalled Android SDK)
+        run: |
+          chmod +x scripts/build_overlay.sh
+          ./scripts/build_overlay.sh
+
+      - name: Free disk space on runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/android
+          df -h
+
+      - name: Install ROM & Kernel build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev zlib1g-dev openjdk-17-jre-headless acpica-tools cpio lzop xz-utils zstd build-essential gcc-10-multilib clang lld llvm p7zip-full squashfs-tools e2fsprogs mkbootimg zip unzip curl python3 ccache
+
+      - name: Restore ccache for kernel build
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.kernel_artifact_run_id != '') }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-k66-a11-clang-${{ hashFiles('kernel/**', 'scripts/build_kernel.sh') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-k66-a11-clang-
+
+      - name: Configure ccache
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.kernel_artifact_run_id != '') }}
+        env:
+          CCACHE_DIR: /home/runner/.cache/ccache
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          ccache -M 2G
+          ccache -z
+
+      - name: Download prebuilt kernel artifact (if run_id provided)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.kernel_artifact_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: tr10rs1-kernel-6.6-a11
+          path: out/kernel_out
+          run-id: ${{ inputs.kernel_artifact_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build Kernel 6.6 LTS + ACPI SSDT (if not reused)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.kernel_artifact_run_id != '') }}
+        env:
+          CC_BIN: clang
+          LLVM: "1"
+          USE_CCACHE: "1"
+          CCACHE_DIR: /home/runner/.cache/ccache
+          CCACHE_COMPRESS: "1"
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          KBUILD_BUILD_TIMESTAMP: "Thu Jan 1 00:00:00 UTC 1970"
+        run: |
+          chmod +x scripts/build_kernel.sh
+          ./scripts/build_kernel.sh
+
+      - name: Upload compiled kernel artifact (reusable on ROM retry)
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.kernel_artifact_run_id != '') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: tr10rs1-kernel-6.6-a11
+          path: out/kernel_out
+          retention-days: 7
+
+      - name: Build Android 11 Go ROM package
+        run: |
+          chmod +x scripts/build_rom.sh
+          ./scripts/build_rom.sh
+
+      - name: Upload standalone boot.img artifact (fast test flash)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tr10rs1-a11-boot-img
+          path: out/ROM_ANDROID_11_GO_TR10RS1/boot.img
+          retention-days: 14
+
+      - name: Upload ROM package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ROM-Android-11-Go-TR10RS1
+          path: |
+            out/ROM.ANDROID.11.GO.TR10RS1.zip
+            out/ROM.ANDROID.11.GO.TR10RS1.zip.sha256
+          retention-days: 14
+
+      - name: Publish GitHub Release (on tag push v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/ROM.ANDROID.11.GO.TR10RS1.zip
+            out/ROM.ANDROID.11.GO.TR10RS1.zip.sha256
