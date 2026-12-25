@@ -16,15 +16,13 @@ ro.carrier=wifi-only
 ro.radio.noril=yes
 ro.setupwizard.mode=DISABLED
 
-# --- Intel Houdini 11 Native Bridge (armeabi-v7a + arm64-v8a sobre Atom Z3735F SSE4.2) ---
-ro.product.cpu.abilist=x86_64,x86,arm64-v8a,armeabi-v7a,armeabi
+# --- Intel Houdini 11 Native Bridge (solo armeabi-v7a 32-bit sobre Atom Z3735F SSE4.2: ahorra RAM y peso) ---
+ro.product.cpu.abilist=x86_64,x86,armeabi-v7a,armeabi
 ro.product.cpu.abilist32=x86,armeabi-v7a,armeabi
-ro.product.cpu.abilist64=x86_64,arm64-v8a
+ro.product.cpu.abilist64=x86_64
 ro.dalvik.vm.native.bridge=libhoudini.so
 ro.enable.native.bridge.exec=1
-ro.enable.native.bridge.exec64=1
 ro.dalvik.vm.isa.arm=x86
-ro.dalvik.vm.isa.arm64=x86_64
 persist.sys.nativebridge=1
 
 # --- Perfil optimizado Android 11 Go para 1 GB RAM (ZRAM LZ4 768 MiB + PSI LMKD) ---

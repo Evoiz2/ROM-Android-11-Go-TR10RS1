@@ -75,7 +75,7 @@ while [ $i -lt 60 ]; do
     i=$((i + 1))
 done
 
-# 4) Reasegurar ADB TCP 5555, Wi-Fi sin power_save e Intel Houdini 11 (ARMv7 + ARM64) en binfmt_misc
+# 4) Reasegurar ADB TCP 5555, Wi-Fi sin power_save e Intel Houdini 11 (ARMv7 32-bit) en binfmt_misc
 setprop service.adb.tcp.port 5555
 iw dev wlan0 set power_save off 2>/dev/null || true
 if [ "$(getprop persist.sys.nativebridge)" != "1" ]; then
@@ -85,10 +85,6 @@ fi
 if [ ! -e /proc/sys/fs/binfmt_misc/arm_exe ] && [ -r /system/etc/binfmt_misc/arm_exe ]; then
     cat /system/etc/binfmt_misc/arm_exe > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
     cat /system/etc/binfmt_misc/arm_dyn > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
-fi
-if [ ! -e /proc/sys/fs/binfmt_misc/arm64_exe ] && [ -r /system/etc/binfmt_misc/arm64_exe ]; then
-    cat /system/etc/binfmt_misc/arm64_exe > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
-    cat /system/etc/binfmt_misc/arm64_dyn > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
 fi
 
 # 5) AdGuard DNS por defecto para todas las redes Wi-Fi (0 MB RAM, desactivable con persist.tr10rs1.adguard_dns=0)

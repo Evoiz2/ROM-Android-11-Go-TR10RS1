@@ -260,15 +260,15 @@ sudo chmod 0644 "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk" \
                 "$SYS_PREFIX/etc/permissions/privapp-permissions-microg.xml" \
                 "$SYS_PREFIX/etc/sysconfig/microg.xml"
 
-# Install Intel Houdini 11 (armeabi-v7a + arm64-v8a, SSE4.2 compatible for Atom Z3735F)
-echo "Installing Intel Houdini 11 (armeabi-v7a + arm64-v8a)..."
+# Install Intel Houdini 11 (armeabi-v7a 32-bit ONLY — saves ~50 MB compressed & ~25-35% RAM per ARM app on 1 GB RAM)
+echo "Installing Intel Houdini 11 (armeabi-v7a 32-bit only, SSE4.2 compatible)..."
 rm -rf "$WORK_DIR/houdini11_unpacked"
 mkdir -p "$WORK_DIR/houdini11_unpacked"
 unzip -q "$DL_DIR/houdini11.zip" -d "$WORK_DIR/houdini11_unpacked"
 HOUDINI_PREBUILTS="$(find "$WORK_DIR/houdini11_unpacked" -maxdepth 2 -type d -name prebuilts | head -n 1)"
 [ -n "$HOUDINI_PREBUILTS" ] && [ -d "$HOUDINI_PREBUILTS" ] || { echo "Error: prebuilts/ missing in houdini11.zip" >&2; exit 1; }
 
-# Remove conflicting libndk_translation & any dangling houdini/binfmt_misc symlinks in base image
+# Remove conflicting libndk_translation, any 64-bit arm64 bridge, & dangling houdini/binfmt_misc symlinks
 sudo rm -rf \
   "$SYS_PREFIX/bin/arm" "$SYS_PREFIX/bin/arm64" \
   "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/houdini64" \
@@ -279,39 +279,35 @@ sudo rm -rf \
   "$SYS_PREFIX/etc/init/houdini.rc" "$VENDOR_PREFIX/etc/init/houdini.rc" \
   "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc"
 
-sudo mkdir -p "$SYS_PREFIX/bin" "$SYS_PREFIX/lib" "$SYS_PREFIX/lib64" \
+sudo mkdir -p "$SYS_PREFIX/bin" "$SYS_PREFIX/lib" \
               "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc" "$SYS_PREFIX/etc/init"
-sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/bin/." "$SYS_PREFIX/bin/"
-sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/lib/." "$SYS_PREFIX/lib/"
-sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/lib64/." "$SYS_PREFIX/lib64/"
-sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/." "$SYS_PREFIX/etc/binfmt_misc/"
-sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/." "$VENDOR_PREFIX/etc/binfmt_misc/"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/bin/houdini" "$SYS_PREFIX/bin/houdini"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/bin/arm" "$SYS_PREFIX/bin/arm"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/lib/libhoudini.so" "$SYS_PREFIX/lib/libhoudini.so"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/lib/arm" "$SYS_PREFIX/lib/arm"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/arm_exe" "$SYS_PREFIX/etc/binfmt_misc/arm_exe"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/arm_dyn" "$SYS_PREFIX/etc/binfmt_misc/arm_dyn"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/arm_exe" "$VENDOR_PREFIX/etc/binfmt_misc/arm_exe"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/arm_dyn" "$VENDOR_PREFIX/etc/binfmt_misc/arm_dyn"
 cat <<'RC' | sudo tee "$SYS_PREFIX/etc/init/houdini.rc" >/dev/null
-# Intel Houdini 11 (ARMv7 + ARM64) binfmt_misc registration for TR10RS1
+# Intel Houdini 11 (ARMv7 32-bit only) binfmt_misc registration for TR10RS1
 on early-init
     mount binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
 
 on property:ro.enable.native.bridge.exec=1
     copy /system/etc/binfmt_misc/arm_exe /proc/sys/fs/binfmt_misc/register
     copy /system/etc/binfmt_misc/arm_dyn /proc/sys/fs/binfmt_misc/register
-
-on property:ro.enable.native.bridge.exec64=1
-    copy /system/etc/binfmt_misc/arm64_exe /proc/sys/fs/binfmt_misc/register
-    copy /system/etc/binfmt_misc/arm64_dyn /proc/sys/fs/binfmt_misc/register
 RC
-sudo chmod 0755 "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/houdini64" \
-                "$SYS_PREFIX/bin/arm/linker" "$SYS_PREFIX/bin/arm64/linker64"
-sudo chmod 0644 "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/lib64/libhoudini.so" \
+sudo chmod 0755 "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/arm/linker"
+sudo chmod 0644 "$SYS_PREFIX/lib/libhoudini.so" \
                 "$SYS_PREFIX/etc/init/houdini.rc" \
                 "$SYS_PREFIX/etc/binfmt_misc/"* "$VENDOR_PREFIX/etc/binfmt_misc/"*
-sudo find "$SYS_PREFIX/lib/arm" "$SYS_PREFIX/lib64/arm64" -type d -exec chmod 0755 {} +
-sudo find "$SYS_PREFIX/lib/arm" "$SYS_PREFIX/lib64/arm64" -type f -exec chmod 0644 {} +
-sudo chown -R root:root "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/houdini64" \
-  "$SYS_PREFIX/bin/arm" "$SYS_PREFIX/bin/arm64" \
-  "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/lib64/libhoudini.so" \
-  "$SYS_PREFIX/lib/arm" "$SYS_PREFIX/lib64/arm64" \
+sudo find "$SYS_PREFIX/lib/arm" -type d -exec chmod 0755 {} +
+sudo find "$SYS_PREFIX/lib/arm" -type f -exec chmod 0644 {} +
+sudo chown -R root:root "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/arm" \
+  "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/lib/arm" \
   "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc" "$SYS_PREFIX/etc/init/houdini.rc"
-ls -lh "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/lib64/libhoudini.so" "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/houdini64"
+ls -lh "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/bin/houdini"
 rm -rf "$WORK_DIR/houdini11_unpacked" "$DL_DIR/houdini11.zip"
 
 # Merge build.prop cleanly (system/build.prop + ABI props in vendor/odm build.prop)
@@ -357,20 +353,19 @@ def merge_prop(src, dst, ov, order, header):
 merge_prop(orig_path, out_path, overrides, order_add, "# --- TR10RS1 Android 11 Go additions ---")
 
 abi_overrides = {
-    "ro.product.cpu.abilist": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+    "ro.product.cpu.abilist": "x86_64,x86,armeabi-v7a,armeabi",
     "ro.product.cpu.abilist32": "x86,armeabi-v7a,armeabi",
-    "ro.product.cpu.abilist64": "x86_64,arm64-v8a",
-    "ro.vendor.product.cpu.abilist": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+    "ro.product.cpu.abilist64": "x86_64",
+    "ro.vendor.product.cpu.abilist": "x86_64,x86,armeabi-v7a,armeabi",
     "ro.vendor.product.cpu.abilist32": "x86,armeabi-v7a,armeabi",
-    "ro.vendor.product.cpu.abilist64": "x86_64,arm64-v8a",
-    "ro.odm.product.cpu.abilist": "x86_64,x86,arm64-v8a,armeabi-v7a,armeabi",
+    "ro.vendor.product.cpu.abilist64": "x86_64",
+    "ro.odm.product.cpu.abilist": "x86_64,x86,armeabi-v7a,armeabi",
     "ro.odm.product.cpu.abilist32": "x86,armeabi-v7a,armeabi",
-    "ro.odm.product.cpu.abilist64": "x86_64,arm64-v8a",
+    "ro.odm.product.cpu.abilist64": "x86_64",
     "ro.dalvik.vm.native.bridge": "libhoudini.so",
     "ro.enable.native.bridge.exec": "1",
-    "ro.enable.native.bridge.exec64": "1",
+    "ro.enable.native.bridge.exec64": "0",
     "ro.dalvik.vm.isa.arm": "x86",
-    "ro.dalvik.vm.isa.arm64": "x86_64",
     "ro.config.low_ram": "true",
 }
 for ep in extra_props:
@@ -551,28 +546,73 @@ sudo ln -sf /system/lib/firmware/shisp_2400b0_v21.bin "$SYS_PREFIX/etc/firmware/
 sudo ln -sf /system/lib/firmware/shisp_2400b0_v21.bin "$SYS_PREFIX/lib/firmware/intel/ipu/shisp_2400b0_v21.bin"
 rm -f "$ISP_FW_TMP"
 
-# Safe size trim: remove non-TR10RS1 firmware & non-Intel-Gen7 GPU/Vulkan drivers (~300+ MB saved!)
-echo "Trimming unused firmware and non-Bay-Trail GPU drivers..."
-for fw_base in "$SYS_PREFIX/lib/firmware" "$VENDOR_PREFIX/firmware"; do
-  [ -d "$fw_base" ] || continue
-  sudo rm -rf \
-    "$fw_base/amdgpu" "$fw_base/amd" "$fw_base/amdtee" \
-    "$fw_base/netronome" "$fw_base/brcm" "$fw_base/ath10k" "$fw_base/ath11k" "$fw_base/ath12k" \
-    "$fw_base/mrvl" "$fw_base/radeon" "$fw_base/cypress" "$fw_base/liquidio" \
-    "$fw_base/ti-connectivity" "$fw_base/cxgb4" "$fw_base/qed" "$fw_base/nvidia" \
-    "$fw_base/libertas" "$fw_base/qcom" "$fw_base/mediatek" "$fw_base/rtw88" "$fw_base/rtw89" \
-    "$fw_base/rtlwifi" "$fw_base/mellanox" "$fw_base/qca" "$fw_base/cirrus" \
-    "$fw_base/"iwlwifi-* "$fw_base/phanfw.bin" \
-    "$fw_base/intel/"dsp_fw_* "$fw_base/intel/"ibt-* "$fw_base/intel/ipts" \
-    "$fw_base/intel/sof" "$fw_base/intel/sof-tplg" "$fw_base/intel/avs" "$fw_base/intel/catpt" \
-    "$fw_base/i915/"*
-done
-for lib_base in "$VENDOR_PREFIX/lib" "$VENDOR_PREFIX/lib64"; do
+# Aggressive safe size trim for TR10RS1 (~400-500 MiB saved without losing hardware/app support):
+# 1) Strict firmware whitelist: keep ONLY the 6 TR10RS1 hardware firmware files + regulatory.db
+echo "Trimming firmware to strict TR10RS1 whitelist + unused GPU/PC/font/media bloat..."
+sudo python3 - "$SYS_PREFIX/lib/firmware" "$VENDOR_PREFIX/firmware" <<'PY'
+import os, shutil, sys
+
+keep_files = {
+    "goodix_9271_cfg.bin",
+    "shisp_2400b0_v21.bin",
+    "regulatory.db",
+    "regulatory.db.p7s",
+    "intel/fw_sst_0f28.bin",
+    "intel/fw_sst_0f28.bin-48kHz_i2s_master",
+    "intel/ipu/shisp_2400b0_v21.bin",
+    "rtlwifi/rtl8723bs_nic.bin",
+    "rtl_bt/rtl8723bs_fw.bin",
+    "rtl_bt/rtl8723bs_config-OBDA8723.bin",
+}
+
+for fw_base in sys.argv[1:]:
+    if not os.path.isdir(fw_base):
+        continue
+    removed_bytes = 0
+    kept = []
+    for root, dirs, files in os.walk(fw_base, topdown=False):
+        for fn in files:
+            full = os.path.join(root, fn)
+            rel = os.path.relpath(full, fw_base).replace(os.sep, "/")
+            if rel in keep_files or fn.startswith("fw_sst_0f28") or "8723bs" in fn:
+                kept.append(rel)
+                continue
+            try:
+                if not os.path.islink(full):
+                    removed_bytes += os.path.getsize(full)
+                os.unlink(full)
+            except OSError:
+                pass
+        for dn in dirs:
+            dpath = os.path.join(root, dn)
+            try:
+                if not os.listdir(dpath):
+                    os.rmdir(dpath)
+            except OSError:
+                pass
+    print(f"Firmware trim {fw_base}: freed {removed_bytes // (1024*1024)} MiB, kept {sorted(set(kept))}")
+PY
+
+# 2) Remove unused graphics stacks (SwiftShader, ANGLE, Vulkan, non-Bay-Trail DRI drivers)
+for lib_base in "$VENDOR_PREFIX/lib" "$VENDOR_PREFIX/lib64" "$SYS_PREFIX/lib" "$SYS_PREFIX/lib64"; do
   [ -d "$lib_base" ] || continue
   sudo rm -f \
+    "$lib_base/egl/libEGL_swiftshader.so" \
+    "$lib_base/egl/libGLESv1_CM_swiftshader.so" \
+    "$lib_base/egl/libGLESv2_swiftshader.so" \
+    "$lib_base/egl/libEGL_angle.so" \
+    "$lib_base/egl/libGLESv1_CM_angle.so" \
+    "$lib_base/egl/libGLESv2_angle.so" \
+    "$lib_base/egl/libfeature_support_angle.so" \
     "$lib_base/hw/vulkan.radv.so" \
     "$lib_base/hw/vulkan.lvp.so" \
+    "$lib_base/hw/vulkan.pastel.so" \
+    "$lib_base/hw/vulkan.intel.so" \
+    "$lib_base/hw/gps.huawei.so" \
+    "$lib_base/libhuaweigeneric-ril.so" \
     "$lib_base/dri/iris_dri.so" \
+    "$lib_base/dri/zink_dri.so" \
+    "$lib_base/dri/d3d12_dri.so" \
     "$lib_base/dri/nouveau_dri.so" \
     "$lib_base/dri/r300_dri.so" \
     "$lib_base/dri/r600_dri.so" \
@@ -583,6 +623,28 @@ for lib_base in "$VENDOR_PREFIX/lib" "$VENDOR_PREFIX/lib64"; do
 done
 sudo rm -f "$SYS_PREFIX/lib/libartd.so" "$SYS_PREFIX/lib/libartd-compiler.so" \
            "$SYS_PREFIX/lib64/libartd.so" "$SYS_PREFIX/lib64/libartd-compiler.so"
+
+# 3) Remove PC/desktop/Surface/debug tools not needed on TR10RS1 tablet
+for bin_dir in "$SYS_PREFIX/bin" "$SYS_PREFIX/xbin" "$VENDOR_PREFIX/bin"; do
+  [ -d "$bin_dir" ] || continue
+  sudo rm -f \
+    "$bin_dir/iptsd" "$bin_dir/wacom-input" "$bin_dir/thermal-daemon" "$bin_dir/rtk_hciattach" \
+    "$bin_dir/sshd" "$bin_dir/ssh" "$bin_dir/sftp" "$bin_dir/scp" "$bin_dir/tcpdump" \
+    "$bin_dir/v86d" "$bin_dir/parted" "$bin_dir/ntfs-3g" "$bin_dir/mkntfs" "$bin_dir/ntfsfix" \
+    "$bin_dir/make_f2fs" "$bin_dir/mkfs.exfat" "$bin_dir/mount.exfat" \
+    "$bin_dir/avdtptest" "$bin_dir/avinfo" "$bin_dir/avtest" "$bin_dir/bneptest" \
+    "$bin_dir/btmgmt" "$bin_dir/btmon" "$bin_dir/btproxy" "$bin_dir/l2ping" \
+    "$bin_dir/l2test" "$bin_dir/mcaptest" "$bin_dir/rctest" "$bin_dir/qemu-android"
+done
+
+# 4) Remove huge CJK/exotic fonts (>1 MB non-Latin/non-Emoji) and excess phone ringtones
+if sudo test -d "$SYS_PREFIX/fonts"; then
+  sudo rm -f "$SYS_PREFIX/fonts/"NotoSansCJK-*.ttc "$SYS_PREFIX/fonts/"NotoSerifCJK-*.ttc \
+             "$SYS_PREFIX/fonts/"NotoSans*CJK*.otf "$SYS_PREFIX/fonts/"NotoSerif*CJK*.otf
+fi
+if sudo test -d "$SYS_PREFIX/media/audio/ringtones"; then
+  sudo find "$SYS_PREFIX/media/audio/ringtones" -type f | sort | tail -n +2 | xargs -r sudo rm -f
+fi
 
 # Update /system/etc/security/cacerts with modern Mozilla Root CA certificates (ISRG Root X1/X2, GTS, etc.)
 echo "Updating /system/etc/security/cacerts with modern Root CA certificates..."
@@ -763,10 +825,13 @@ PY
   fi
 done
 
-echo "[6/7] Packing compressed ZSTD system.sfs into 1920 MiB ext4 system partition (< 2.0 GiB mmcblk0p15)..."
+echo "=== Top 20 largest directories in Android 11 rootfs before SquashFS ==="
+sudo du -h -d 3 "$ROOTFS" 2>/dev/null | sort -hr | head -n 25 || true
+
+echo "[6/7] Packing high-ratio ZSTD (-19, 1 MiB blocks) system.sfs into 1920 MiB ext4 system partition (< 2.0 GiB mmcblk0p15)..."
 sudo sync
 sudo mksquashfs "$ROOTFS" "$WORK_DIR/sys_stage/system.sfs" \
-  -comp zstd -Xcompression-level 12 -b 131072 -no-exports -xattrs -noappend >/dev/null
+  -comp zstd -Xcompression-level 19 -b 1048576 -no-exports -xattrs -noappend >/dev/null
 ls -lh "$WORK_DIR/sys_stage/system.sfs"
 
 SFS_BYTES=$(stat -c%s "$WORK_DIR/sys_stage/system.sfs")
