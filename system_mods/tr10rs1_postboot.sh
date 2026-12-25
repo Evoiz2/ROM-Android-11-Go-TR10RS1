@@ -64,8 +64,10 @@ while [ $i -lt 60 ]; do
         device_config put runtime_native usap_pool_enabled false >/dev/null 2>&1 || true
         # Desactivar WebView multiprocess real (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
-        # Fijar Rootless Launcher3 Go como lanzador por defecto (com.android.launcher3 queda solo para Recents)
-        cmd package set-home-activity amirz.rootless.nexuslauncher/com.android.launcher3.Launcher >/dev/null 2>&1 || true
+        # Fijar Rootless Launcher3 Go como único lanzador Home y ocultar la actividad Home de BlissLauncher
+        # (conservando com.android.quickstep.RecentsActivity + TouchInteractionService para el botón cuadrado)
+        pm disable com.android.launcher3/com.bliss.launcher.BlissLauncher >/dev/null 2>&1 || true
+        cmd package set-home-activity amirz.rootless.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity >/dev/null 2>&1 || true
         # Conceder permisos de almacenamiento a Galería AOSP
         pm grant com.android.gallery3d android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
         pm grant com.android.gallery3d android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true

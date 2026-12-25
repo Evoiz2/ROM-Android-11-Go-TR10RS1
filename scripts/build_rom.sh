@@ -177,6 +177,7 @@ if sudo test -d "$PRODUCT_PREFIX/overlay"; then
   sudo find "$PRODUCT_PREFIX/overlay" -mindepth 1 -maxdepth 1 \
     ! -name 'NavigationBarMode3Button' \
     ! -name 'NavigationBarModeGestural' \
+    ! -name 'GesturalNavigationOverlayHidden.apk' \
     -exec rm -rf {} +
 fi
 sudo rm -rf "$SYS_PREFIX/app/"QSTile* "$SYS_PREFIX/app/"QStile* \
@@ -998,6 +999,8 @@ echo "=== Verify core Android 11 packages & Recents provider (fail fast if anyth
 for req_dir in \
   "$SYSEXT_PREFIX/priv-app/SystemUI" \
   "$SYSEXT_PREFIX/priv-app/Settings" \
+  "$SYS_PREFIX/priv-app/HideCutout" \
+  "$SYS_PREFIX/priv-app/StatusBarStock" \
   "$PRODUCT_PREFIX/app/webview" \
   "$SYS_PREFIX/priv-app/InProcessNetworkStack" \
   "$SYS_PREFIX/priv-app/PackageInstaller" \

@@ -56,9 +56,6 @@ OmniStyle
 StitchImage
 StitchImageService
 StitchImage-res
-HideCutout
-StatusBarStock
-ImmersiveMode
 QuickAccessWallet
 LineageThemesStub
 ThemePicker
