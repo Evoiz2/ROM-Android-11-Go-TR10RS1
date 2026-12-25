@@ -268,21 +268,24 @@ unzip -q "$DL_DIR/houdini11.zip" -d "$WORK_DIR/houdini11_unpacked"
 HOUDINI_PREBUILTS="$(find "$WORK_DIR/houdini11_unpacked" -maxdepth 2 -type d -name prebuilts | head -n 1)"
 [ -n "$HOUDINI_PREBUILTS" ] && [ -d "$HOUDINI_PREBUILTS" ] || { echo "Error: prebuilts/ missing in houdini11.zip" >&2; exit 1; }
 
-# Remove conflicting libndk_translation & any dangling binfmt_misc symlinks if present in base image
+# Remove conflicting libndk_translation & any dangling houdini/binfmt_misc symlinks in base image
 sudo rm -rf \
   "$SYS_PREFIX/bin/arm" "$SYS_PREFIX/bin/arm64" \
+  "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/houdini64" \
+  "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/lib64/libhoudini.so" \
   "$SYS_PREFIX/lib/libndk_translation"*.so "$SYS_PREFIX/lib64/libndk_translation"*.so \
   "$SYS_PREFIX/lib/arm" "$SYS_PREFIX/lib64/arm64" \
   "$SYS_PREFIX/etc/init/ndk_translation.rc" "$VENDOR_PREFIX/etc/init/ndk_translation.rc" \
+  "$SYS_PREFIX/etc/init/houdini.rc" "$VENDOR_PREFIX/etc/init/houdini.rc" \
   "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc"
 
 sudo mkdir -p "$SYS_PREFIX/bin" "$SYS_PREFIX/lib" "$SYS_PREFIX/lib64" \
               "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc" "$SYS_PREFIX/etc/init"
-sudo cp -a "$HOUDINI_PREBUILTS/bin/." "$SYS_PREFIX/bin/"
-sudo cp -a "$HOUDINI_PREBUILTS/lib/." "$SYS_PREFIX/lib/"
-sudo cp -a "$HOUDINI_PREBUILTS/lib64/." "$SYS_PREFIX/lib64/"
-sudo cp -a "$HOUDINI_PREBUILTS/etc/binfmt_misc/." "$SYS_PREFIX/etc/binfmt_misc/"
-sudo cp -a "$HOUDINI_PREBUILTS/etc/binfmt_misc/." "$VENDOR_PREFIX/etc/binfmt_misc/"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/bin/." "$SYS_PREFIX/bin/"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/lib/." "$SYS_PREFIX/lib/"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/lib64/." "$SYS_PREFIX/lib64/"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/." "$SYS_PREFIX/etc/binfmt_misc/"
+sudo cp -a --remove-destination "$HOUDINI_PREBUILTS/etc/binfmt_misc/." "$VENDOR_PREFIX/etc/binfmt_misc/"
 cat <<'RC' | sudo tee "$SYS_PREFIX/etc/init/houdini.rc" >/dev/null
 # Intel Houdini 11 (ARMv7 + ARM64) binfmt_misc registration for TR10RS1
 on early-init
@@ -623,15 +626,16 @@ sudo chmod 0750 "$ROOTFS/init.tr10rs1_a11.rc"
 sudo cp "$ROOT_DIR/system_mods/tr10rs1_postboot.sh" "$SYS_PREFIX/bin/tr10rs1_postboot.sh"
 sudo chmod 0755 "$SYS_PREFIX/bin/tr10rs1_postboot.sh"
 
-# Link /init.TR10RS1_1.rc from Bliss OS base init.x86.rc and import /init.tr10rs1_a11.rc
+# Link /init.TR10RS1_1.rc from Bliss OS base init.*.rc and import /init.tr10rs1_a11.rc
 BASE_INIT_RC=""
-for cand in "$ROOTFS/init.x86.rc" "$ROOTFS/init.android_x86.rc" "$VENDOR_PREFIX/etc/init/hw/init.x86.rc"; do
+for cand in "$ROOTFS/init.bliss_x86_64.rc" "$ROOTFS/init.x86_64.rc" "$ROOTFS/init.x86.rc" "$ROOTFS/init.android_x86.rc" "$VENDOR_PREFIX/etc/init/hw/init.x86.rc"; do
   if sudo test -f "$cand"; then
     BASE_INIT_RC="$cand"
     break
   fi
 done
-[ -n "$BASE_INIT_RC" ] || { echo "Error: base init.x86.rc not found in Android 11 rootfs!" >&2; sudo ls -la "$ROOTFS" >&2; exit 1; }
+[ -n "$BASE_INIT_RC" ] || { echo "Error: base init rc not found in Android 11 rootfs!" >&2; sudo ls -la "$ROOTFS" >&2; exit 1; }
+echo "Using base init RC: $BASE_INIT_RC"
 sudo cp "$BASE_INIT_RC" "$ROOTFS/init.TR10RS1_1.rc"
 
 # Patch root *.rc files:
@@ -670,7 +674,7 @@ if ! sudo grep -q "init.tr10rs1_a11.rc" "$ROOTFS/init.TR10RS1_1.rc"; then
 fi
 sudo chmod 0750 "$ROOTFS/init.TR10RS1_1.rc"
 
-for uev in "$ROOTFS/ueventd.x86.rc" "$ROOTFS/ueventd.android_x86.rc" "$VENDOR_PREFIX/ueventd.rc"; do
+for uev in "$ROOTFS/ueventd.bliss_x86_64.rc" "$ROOTFS/ueventd.x86_64.rc" "$ROOTFS/ueventd.x86.rc" "$ROOTFS/ueventd.android_x86.rc" "$VENDOR_PREFIX/ueventd.rc"; do
   if sudo test -f "$uev" && ! sudo test -f "$ROOTFS/ueventd.TR10RS1_1.rc"; then
     sudo cp "$uev" "$ROOTFS/ueventd.TR10RS1_1.rc"
     sudo chmod 0644 "$ROOTFS/ueventd.TR10RS1_1.rc"
