@@ -99,7 +99,8 @@ function init_hal_bluetooth()
     done
     # OBDA8723:00 (RTL8723BS BT) es gestionado nativamente por el kernel hci_h5 serdev
     # con /lib/firmware/rtl_bt/rtl8723bs_fw.bin + rtl8723bs_config-OBDA8723.bin.
-    # NO lanzar rtk_hciattach sobre la misma UART.
+    # NO lanzar rtk_hciattach sobre la misma UART; arrancar el HAL Bluetooth de Android 11.
+    start vendor.bluetooth-1-1
 }
 
 function init_hal_camera()

@@ -7,8 +7,7 @@ OVERLAY_SRC="$ROOT_DIR/system_mods/overlay/TR10RS1GoFrameworkOverlay"
 WORK_DIR="$ROOT_DIR/work/overlay"
 
 rm -rf "$WORK_DIR" "$OUT_DIR"
-mkdir -p "$WORK_DIR/src" "$OUT_DIR"
-cp -a "$OVERLAY_SRC/." "$WORK_DIR/src/"
+mkdir -p "$WORK_DIR" "$OUT_DIR"
 
 # Prefer Android 11 (API 30) android.jar so Android 11 resource IDs (config_use16BitTaskSnapshotPixelFormat, etc.) resolve cleanly
 ANDROID_JAR=""
@@ -38,12 +37,24 @@ APKSIGNER="${BT_DIR:+$BT_DIR/apksigner}"
 echo "Using android.jar=$ANDROID_JAR"
 echo "Using aapt=$AAPT"
 
-"$AAPT" package -f -M "$WORK_DIR/src/AndroidManifest.xml" \
-  -S "$WORK_DIR/src/res" \
-  -I "$ANDROID_JAR" \
-  -F "$WORK_DIR/overlay_unaligned.apk"
+build_one_overlay() {
+  local name="$1"
+  local src_dir="$ROOT_DIR/system_mods/overlay/$name"
+  local wdir="$WORK_DIR/$name"
+  mkdir -p "$wdir/src"
+  cp -a "$src_dir/." "$wdir/src/"
 
-"$ZIPALIGN" -f 4 "$WORK_DIR/overlay_unaligned.apk" "$WORK_DIR/overlay_aligned.apk"
+  "$AAPT" package -f -M "$wdir/src/AndroidManifest.xml" \
+    -S "$wdir/src/res" \
+    -I "$ANDROID_JAR" \
+    -F "$wdir/overlay_unaligned.apk"
+
+  "$ZIPALIGN" -f 4 "$wdir/overlay_unaligned.apk" "$wdir/overlay_aligned.apk"
+
+  "$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true \
+    --ks "$KEYSTORE" --ks-pass pass:android --ks-key-alias androiddebugkey \
+    --out "$OUT_DIR/${name}.apk" "$wdir/overlay_aligned.apk"
+}
 
 KEYSTORE="$WORK_DIR/testkey.jks"
 keytool -genkeypair -noprompt \
@@ -51,9 +62,8 @@ keytool -genkeypair -noprompt \
   -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
   -dname "CN=TR10RS1, OU=Android, O=Canaima, C=VE" >/dev/null 2>&1
 
-"$APKSIGNER" sign --v1-signing-enabled true --v2-signing-enabled true \
-  --ks "$KEYSTORE" --ks-pass pass:android --ks-key-alias androiddebugkey \
-  --out "$OUT_DIR/TR10RS1GoFrameworkOverlay.apk" "$WORK_DIR/overlay_aligned.apk"
+build_one_overlay "TR10RS1GoFrameworkOverlay"
+build_one_overlay "TR10RS1SystemUIOverlay"
 
-ls -lh "$OUT_DIR/TR10RS1GoFrameworkOverlay.apk"
+ls -lh "$OUT_DIR/TR10RS1GoFrameworkOverlay.apk" "$OUT_DIR/TR10RS1SystemUIOverlay.apk"
 echo "OVERLAY_BUILD_OK"

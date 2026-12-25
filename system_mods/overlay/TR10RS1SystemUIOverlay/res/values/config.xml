@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pure stock Android centered 3-button navigation bar (removes Bliss/Boringdroid left taskbar layout) -->
+    <string name="boring_config_navBarLayout" translatable="false">left;back,home,recent;right</string>
+    <string name="config_navBarLayout" translatable="false">left;back,home,recent;right</string>
+    <string name="config_navBarLayoutQuickstep" translatable="false">left;back,home,recent;right</string>
+</resources>

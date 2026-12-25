@@ -49,7 +49,7 @@ while [ $i -lt 60 ]; do
             settings put global transition_animation_scale 0.25
             settings put global animator_duration_scale 0.35
             settings put global webview_multiprocess 0
-            settings put global activity_manager_constants "max_cached_processes=4,content_provider_retain_time=10000,service_max_inactivity=600000"
+            settings put global activity_manager_constants "max_cached_processes=2,content_provider_retain_time=5000,service_max_inactivity=300000"
             settings put secure location_mode 0
             settings put secure screensaver_enabled 0
             settings put global wifi_networks_available_notification_on 0
@@ -60,9 +60,11 @@ while [ $i -lt 60 ]; do
             setprop persist.sys.timezone America/Caracas
             settings put global tr10rs1_a11_init 1
         fi
+        # Desactivar USAP pool (elimina 18 procesos usap64/usap32 ociosos = ~45-60 MB RAM real)
+        device_config put runtime_native usap_pool_enabled false >/dev/null 2>&1 || true
         # Desactivar WebView multiprocess real (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
-        # Fijar Rootless Launcher3 Go como lanzador por defecto si está instalado
+        # Fijar Rootless Launcher3 Go como lanzador por defecto (com.android.launcher3 queda solo para Recents)
         cmd package set-home-activity amirz.rootless.nexuslauncher/com.android.launcher3.Launcher >/dev/null 2>&1 || true
         # Conceder permisos de almacenamiento a Galería AOSP
         pm grant com.android.gallery3d android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true

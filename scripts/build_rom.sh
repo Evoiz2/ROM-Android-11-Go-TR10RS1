@@ -34,6 +34,7 @@ echo "[1/7] Checking kernel & overlay artifacts..."
 test -s "$KERNEL_OUT/bzImage"
 test -s "$KERNEL_OUT/acpi_override.cpio"
 test -s "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk"
+test -s "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk"
 
 echo "[2/7] Downloading Bliss OS 14.10.3 Go (Android 11), Houdini 11, TR10RS1 base images & FOSS apps..."
 DL_DIR="${DL_DIR:-$ROOT_DIR/work/downloads}"
@@ -168,7 +169,22 @@ if sudo test -d "$SYS_PREFIX/etc/user_app"; then
   sudo rm -f "$SYS_PREFIX/etc/user_app/"*.apk
 fi
 
+# Remove Bliss OS / GVisualMod / Accent / IconPack / Font / Navbar / WiFi / Signal theme overlays
+# and SystemUI QSTile / VolumePanel plugins (~240+ bloat APKs that slow PackageManager & bloat SystemUI RAM).
+# Keep ONLY stock 3-button / gestural navigation mode overlays for pure Android look.
+echo "Cleaning ~240+ Bliss OS / GVisualMod theme overlays, QSTiles & VolumePanels for pure stock Android..."
+if sudo test -d "$PRODUCT_PREFIX/overlay"; then
+  sudo find "$PRODUCT_PREFIX/overlay" -mindepth 1 -maxdepth 1 \
+    ! -name 'NavigationBarMode3Button' \
+    ! -name 'NavigationBarModeGestural' \
+    -exec rm -rf {} +
+fi
+sudo rm -rf "$SYS_PREFIX/app/"QSTile* "$SYS_PREFIX/app/"QStile* \
+            "$SYS_PREFIX/app/"*Panel "$PRODUCT_PREFIX/app/"QSTile* "$PRODUCT_PREFIX/app/"QStile*
+
 # Guaranteed removal by AndroidManifest package name across all partitions
+# Note: keep com.android.launcher3 (Launcher3QuickStepGo) strictly as Android 11 Recents provider
+# so the Square multitasking button works while Rootless Launcher3 Go stays the default Home launcher!
 sudo python3 - "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX" <<'PY'
 import glob, os, shutil, sys, zipfile
 
@@ -183,13 +199,43 @@ ban_pkgs = [
     "net.sourceforge.opencamera",
     "com.farmerbb.taskbar",
     "cu.axel.smartdock",
+    "com.boringdroid.systemui",
+    "com.boringdroid.settings",
+    "org.blissroms.aboutbliss",
+    "org.blissroms.blissify",
+    "eu.faircode.email",
+    "com.machiav3lli.fdroid",
+    "player.phonograph.plus",
+    "at.bitfire.davdroid",
+    "de.marmaro.krt.ffupdater",
+    "com.stevesoltys.seedvault",
+    "org.calyxos.backup.contacts",
+    "com.googlecode.eyesfree.setorientation",
+    "org.eu.droid_ng.jellyfish",
+    "yetzio.yetcalc",
+    "org.omnirom.omnijaws",
+    "org.omnirom.omnistyle",
+    "org.exthmui.softap",
+    "org.exthmui.game",
+    "com.asus.stitchimage",
+    "org.fitchfamily.android.gsmlocation",
+    "com.reecedunn.espeak",
+    "com.android.talkback",
+    "com.android.se",
+    "com.android.musicfx",
+    "com.android.messaging",
+    "com.android.ons",
+    "com.android.cellbroadcastservice",
+    "com.android.cellbroadcastreceiver",
+    "com.android.dynsystem",
+    "com.android.systemui.plugin.globalactions.wallet",
+    "org.lineageos.customization",
+    "com.custom.fonts",
     "ch.deletescape.lawnchair",
     "app.lawnchair",
-    "com.android.launcher3",
     "org.lineageos.trebuchet",
     "org.fdroid.fdroid",
     "com.aurora.adroid",
-    "org.blissroms.blissify",
 ]
 ban_needles = [(p, p.encode("utf-8"), p.encode("utf-16le")) for p in ban_pkgs]
 
@@ -389,7 +435,8 @@ sudo mkdir -p "$VENDOR_PREFIX/overlay" "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firm
               "$SYS_PREFIX/lib/firmware/rtl_bt" "$SYS_PREFIX/etc/firmware/rtl_bt" \
               "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules"
 sudo cp "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk"
-sudo chmod 0644 "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk"
+sudo cp "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk"
+sudo chmod 0644 "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk"
 
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/init.sh" "$VENDOR_PREFIX/etc/init.sh"
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/mixer_paths.xml" "$VENDOR_PREFIX/etc/mixer_paths.xml"
@@ -438,14 +485,17 @@ for so_path in cands:
 PY
 
 # Remove daemons for nonexistent TR10RS1 hardware (powerbtnd, RIL, GPS/GNSS, CAS, thermalservice, thermal-daemon, rtk_hciattach)
+# CRITICAL: also remove matching VINTF manifest fragments (thermal@*.xml, cas@*.xml) so SystemServer never blocks waiting on them!
 sudo rm -f \
   "$SYS_PREFIX/bin/powerbtnd" "$VENDOR_PREFIX/bin/powerbtnd" \
   "$SYS_PREFIX/etc/init/powerbtnd.rc" "$VENDOR_PREFIX/etc/init/powerbtnd.rc" \
   "$VENDOR_PREFIX/etc/init/rild.rc" \
   "$VENDOR_PREFIX/etc/init/android.hardware.gnss@1.0-service.rc" \
-  "$VENDOR_PREFIX/etc/init/android.hardware.cas@1.0-service.rc" \
+  "$VENDOR_PREFIX/etc/init/android.hardware.cas@"*.rc \
+  "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.cas@"*.xml \
   "$SYS_PREFIX/etc/init/thermalservice.rc" \
-  "$VENDOR_PREFIX/etc/init/android.hardware.thermal@"*.rc
+  "$VENDOR_PREFIX/etc/init/android.hardware.thermal@"*.rc \
+  "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.thermal@"*.xml
 
 # Cleanly drop gnss & cas HAL entries from vendor manifest(s) so hwservicemanager never waits on them
 sudo python3 - "$VENDOR_PREFIX/manifest.xml" "$VENDOR_PREFIX/etc/vintf/manifest.xml" <<'PY'
@@ -605,9 +655,16 @@ for lib_base in "$VENDOR_PREFIX/lib" "$VENDOR_PREFIX/lib64" "$SYS_PREFIX/lib" "$
     "$lib_base/egl/libGLESv2_angle.so" \
     "$lib_base/egl/libfeature_support_angle.so" \
     "$lib_base/hw/vulkan.radv.so" \
+    "$lib_base/hw/vulkan.radeon.so" \
+    "$lib_base/hw/vulkan.radeon.so.0" \
+    "$lib_base/hw/vulkan.virtio.so" \
+    "$lib_base/hw/vulkan.virtio.so.0" \
     "$lib_base/hw/vulkan.lvp.so" \
+    "$lib_base/hw/vulkan.lvp.so.0" \
     "$lib_base/hw/vulkan.pastel.so" \
+    "$lib_base/hw/vulkan.pastel_legacy.so" \
     "$lib_base/hw/vulkan.intel.so" \
+    "$lib_base/hw/vulkan.intel.so.0" \
     "$lib_base/hw/gps.huawei.so" \
     "$lib_base/libhuaweigeneric-ril.so" \
     "$lib_base/dri/iris_dri.so" \
@@ -702,10 +759,11 @@ sudo mkdir -p "$ROOTFS/factory" "$ROOTFS/config" "$ROOTFS/logs" "$ROOTFS/data" \
               "$PRODUCT_PREFIX/etc/res/images/charger" "$PRODUCT_PREFIX/etc/res/values/charger" \
               "$VENDOR_PREFIX/etc/vintf/manifest"
 
-# Ensure bind-mount targets expected by Bliss OS 14 initrd/init exist inside SquashFS
+# Ensure device.prop bind-mount target exists inside SquashFS; NEVER leave a 0-byte XML in /vendor/etc/vintf/manifest/
+# (an empty android.hardware.boot@1.2.xml causes libvintf parse error -22 and NULL VINTF MANIFEST!)
 sudo touch "$VENDOR_PREFIX/etc/device.prop"
-sudo touch "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.boot@1.2.xml"
-sudo chmod 0644 "$VENDOR_PREFIX/etc/device.prop" "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.boot@1.2.xml"
+sudo chmod 0644 "$VENDOR_PREFIX/etc/device.prop"
+sudo rm -f "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.boot@1.2.xml"
 
 # Original TR10RS1 offline charger animation (both /res and /product/etc/res for Android 11 charger binary)
 for chg_root in "$ROOTFS/res" "$PRODUCT_PREFIX/etc/res"; do
@@ -717,6 +775,40 @@ done
 sudo cp "$ROOT_DIR/system_mods/fstab.TR10RS1_1" "$ROOTFS/fstab.TR10RS1_1"
 sudo cp "$ROOT_DIR/system_mods/fstab.TR10RS1_1" "$VENDOR_PREFIX/etc/fstab.TR10RS1_1"
 sudo chmod 0640 "$ROOTFS/fstab.TR10RS1_1" "$VENDOR_PREFIX/etc/fstab.TR10RS1_1"
+# Remove duplicate /fstab.bliss_x86_64 so init.fstab.sh ("ls /fstab.*") sees only /fstab.TR10RS1_1
+sudo rm -f "$ROOTFS/fstab.bliss_x86_64"
+
+# Patch /system/etc/init/hw/init.usb.configfs.rc for FunctionFS MTP/PTP (ffs.mtp) + TR10RS1 Windows VID/PIDs
+if sudo test -f "$SYS_PREFIX/etc/init/hw/init.usb.configfs.rc"; then
+  sudo python3 - "$SYS_PREFIX/etc/init/hw/init.usb.configfs.rc" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, "r", encoding="utf-8").read()
+s = s.replace("functions/mtp.gs0", "functions/ffs.mtp")
+s = s.replace("functions/ptp.gs1", "functions/ffs.mtp")
+pid_map = [
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"', "0x09ef"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "mtp"', "0x0a5e"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "mtp_adb"', "0x0a5f"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "ptp"', "0x0a60"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "ptp_adb"', "0x0a61"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "rndis"', "0x0a62"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "rndis_adb"', "0x0a63"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "midi"', "0x0a64"),
+    ('write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "midi_adb"', "0x0a65"),
+]
+for anchor, pid in pid_map:
+    if anchor in s:
+        s = s.replace(
+            anchor,
+            f"write /config/usb_gadget/g1/idVendor 0x8087\n    write /config/usb_gadget/g1/idProduct {pid}\n    {anchor}",
+            1,
+        )
+open(p, "w", encoding="utf-8", newline="\n").write(s)
+print(f"Patched {p} for FunctionFS MTP/PTP + TR10RS1 0x8087 VID/PIDs")
+PY
+  sudo chmod 0644 "$SYS_PREFIX/etc/init/hw/init.usb.configfs.rc"
+fi
 
 sudo cp "$ROOT_DIR/system_mods/init.tr10rs1_a11.rc" "$ROOTFS/init.tr10rs1_a11.rc"
 # Auto-match watchdogd & charger binary paths in Android 11 SAR (/system/bin/* vs /sbin/* or /charger)
@@ -828,13 +920,26 @@ done
 echo "=== Top 20 largest directories in Android 11 rootfs before SquashFS ==="
 sudo du -h -d 3 "$ROOTFS" 2>/dev/null | sort -hr | head -n 25 || true
 
-echo "[6/7] Packing high-ratio ZSTD (-19, 1 MiB blocks) system.sfs into 1920 MiB ext4 system partition (< 2.0 GiB mmcblk0p15)..."
+echo "=== Verify Recents provider (com.android.launcher3) & pure stock Android apps ==="
+sudo find "$ROOTFS" -maxdepth 4 -iname "*Launcher*" 2>/dev/null || true
+
+echo "[6/7] Packing fast LZ4-HC (128 KiB blocks) system.sfs into 1920 MiB ext4 system partition (< 2.0 GiB mmcblk0p15)..."
 sudo sync
+# LZ4-HC -b 131072 decompresses ~6x faster than ZSTD on Atom Z3735F (eliminates UI random-read stalls).
+# Automatically falls back to ZSTD (-12, 128 KiB blocks) only if LZ4-HC ever exceeds 1800 MiB.
 sudo mksquashfs "$ROOTFS" "$WORK_DIR/sys_stage/system.sfs" \
-  -comp zstd -Xcompression-level 19 -b 1048576 -no-exports -xattrs -noappend >/dev/null
+  -comp lz4 -Xhc -b 131072 -no-exports -xattrs -noappend >/dev/null
+SFS_BYTES=$(stat -c%s "$WORK_DIR/sys_stage/system.sfs")
+LZ4_MAX_BYTES=$((1800 * 1024 * 1024))
+if [ "$SFS_BYTES" -gt "$LZ4_MAX_BYTES" ]; then
+  echo "LZ4-HC system.sfs ($((SFS_BYTES / 1024 / 1024)) MiB) > 1800 MiB; repacking with fast ZSTD -12 (128 KiB blocks)..."
+  sudo rm -f "$WORK_DIR/sys_stage/system.sfs"
+  sudo mksquashfs "$ROOTFS" "$WORK_DIR/sys_stage/system.sfs" \
+    -comp zstd -Xcompression-level 12 -b 131072 -no-exports -xattrs -noappend >/dev/null
+  SFS_BYTES=$(stat -c%s "$WORK_DIR/sys_stage/system.sfs")
+fi
 ls -lh "$WORK_DIR/sys_stage/system.sfs"
 
-SFS_BYTES=$(stat -c%s "$WORK_DIR/sys_stage/system.sfs")
 MAX_SFS_BYTES=$((1850 * 1024 * 1024))
 if [ "$SFS_BYTES" -gt "$MAX_SFS_BYTES" ]; then
   echo "FATAL: system.sfs ($SFS_BYTES bytes) exceeds 1850 MiB safety limit for 2.0 GiB mmcblk0p15!" >&2
@@ -904,6 +1009,8 @@ s = re.sub(r'cat << "EOF"\n# WARNING: The system is not prepared with Virtual A/
 open(p, "w", encoding="utf-8", newline="\n").write(s)
 print("Patched Bliss OS 14 initrd /init for dynamic TR10RS1 eMMC p15/p16 detection + silent boot")
 PY
+# Remove AMD microcode not used on Intel Bay Trail TR10RS1
+sudo rm -f kernel/x86/microcode/AuthenticAMD.bin
 sudo sh -c 'find . | sort | cpio -o -H newc | gzip -9 > ../initrd_patched.img'
 popd >/dev/null
 

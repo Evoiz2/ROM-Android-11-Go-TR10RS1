@@ -2824,6 +2824,35 @@ if "TR10RS1_PM_PREP_NETLINK" not in s37e:
     s37e = s37e.replace(cn37_old, cn37_new, 1)
     open(p37e, "w", encoding="utf-8", newline="\n").write(s37e)
     print("Patched drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c (block scan/connect during suspend prep)")
+
+# 38) Android 11 lmkd /proc/zoneinfo compatibility on Linux 6.6 (mm/vmstat.c):
+#     Linux 5.9+ split workingset_refault into workingset_refault_anon and workingset_refault_file,
+#     causing Android 11 lmkd zoneinfo_parse_node() to fail every second ("/proc/zoneinfo parse error")
+#     and stop reclaiming background apps (leading to ZRAM thrashing & SystemUI ANR on 1 GB RAM).
+#     Emit a legacy workingset_refault alias line at the end of per-node stats so Android 11 lmkd
+#     + PSI works 100% natively without breaking modern Linux tools.
+p38 = "mm/vmstat.c"
+s38 = open(p38, "r", encoding="utf-8").read()
+if "TR10RS1_LMKD_ZONEINFO_COMPAT" not in s38:
+    z38_old = (
+        "\t\t\tseq_printf(m, \"\\n      %-12s %lu\", node_stat_name(i),\n"
+        "\t\t\t\t   pages);\n"
+        "\t\t}\n"
+        "\t}\n"
+    )
+    z38_new = (
+        "\t\t\tseq_printf(m, \"\\n      %-12s %lu\", node_stat_name(i),\n"
+        "\t\t\t\t   pages);\n"
+        "\t\t}\n"
+        "\t\t/* TR10RS1_LMKD_ZONEINFO_COMPAT: Android 11 lmkd expects workingset_refault */\n"
+        "\t\tseq_printf(m, \"\\n      %-12s %lu\", \"workingset_refault\",\n"
+        "\t\t\t   node_page_state_pages(pgdat, WORKINGSET_REFAULT_FILE));\n"
+        "\t}\n"
+    )
+    assert z38_old in s38, "mm/vmstat.c zoneinfo_show_print needle not found"
+    s38 = s38.replace(z38_old, z38_new, 1)
+    open(p38, "w", encoding="utf-8", newline="\n").write(s38)
+    print("Patched mm/vmstat.c (TR10RS1_LMKD_ZONEINFO_COMPAT: emit workingset_refault for Android 11 lmkd)")
 PY
 
 echo "[3/5] Building bzImage and modules (ARCH=x86_64 with IA32_EMULATION)..."

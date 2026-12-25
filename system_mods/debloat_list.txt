@@ -1,6 +1,7 @@
 # Carpetas de apps del sistema (bajo /system/{app,priv-app}, /product/{app,priv-app}, /system_ext/{app,priv-app}) a eliminar
 # Se conservan PackageInstaller, ExtServices, ExtShared, Camera2/Snap, Gallery2/Gallery3d, DeskClock,
-# Calculator, Files/DocumentsUI, WebView (Chromium 129 x86+x86_64) y los módulos microG.
+# ExactCalculator, Files/DocumentsUI, WebView (Chromium 129 x86+x86_64), microG, Rootless Launcher3 Go,
+# y Launcher3QuickStepGo/Launcher3QuickStep (com.android.launcher3) ÚNICAMENTE como proveedor de Recents (botón cuadrado).
 
 # --- Google Apps & Servicios GMS propietarios (reemplazados por microG nativo) ---
 Chrome
@@ -15,7 +16,7 @@ GooglePartnerSetup
 SetupWizard
 Velvet
 
-# --- Telefonía / Módem (tablet solo Wi-Fi) ---
+# --- Telefonía / Módem / SMS / CellBroadcast (tablet solo Wi-Fi) ---
 Dialer
 TeleService
 Telecom
@@ -25,36 +26,80 @@ CarrierConfig
 CarrierDefaultApp
 CellBroadcastReceiver
 CellBroadcastLegacyApp
+CellBroadcastServiceModulePlatform
+CellBroadcastAppPlatform
+ONS
 CallLogBackup
 BasicSmsReceiver
 BlockedNumberProvider
 Stk
 Messaging
+messaging
 
-# --- Telemetría, modo escritorio y launchers alternativos pesados (se mantiene Rootless Launcher3 Go) ---
+# --- Todo lo de Bliss OS, Boringdroid, modo PC/escritorio y plugins pesados de SystemUI ---
 AnalyticsService
 HardwareCollector
 Taskbar
 SmartDock
 BoringdroidSettings
-Lawnchair
-Launcher3
-Launcher3QuickStep
-Launcher3QuickStepGo
-Launcher3Go
-Launcher3GoIconRecents
-TrebuchetQuickStep
-TrebuchetQuickstepGo
-QuickStep
+BoringdroidSettingsApk
+BoringdroidSystemUIApk
+AboutBliss
 BlissLauncher
 BlissStats
 BlissUpdater
+BlissPapers
+GamingMode
+SoftAPManager
+OmniJaws
+OmniStyle
+StitchImage
+StitchImageService
+StitchImage-res
+HideCutout
+StatusBarStock
+ImmersiveMode
+QuickAccessWallet
+LineageThemesStub
+ThemePicker
+Custom-Fonts
+TiledPanel
+OreoPanel
+ShapeShiftPanel
+CompactPanel
+P404Panel
+OosPanel
+MiuiCompactPanel
+Lawnchair
+TrebuchetQuickStep
+TrebuchetQuickstepGo
 Updater
 XtMapper
 KeyMapper
 OpenCamera
 
-# --- Bloatware gráfico, navegadores duplicados, utilidades de desarrollo y apps innecesarias ---
+# --- Apps pesadas de Bliss OS FOSS y bloatware de fondo (~600 MB RSS ahorrados al inicio) ---
+eu.faircode.email
+com.machiav3lli.fdroid
+Phonograph
+at.bitfire.davdroid
+de.marmaro.krt.ffupdater
+Seedvault
+LocalContactsBackup
+com.googlecode.eyesfree.setorientation_1.1.4-10
+Jellyfish
+yetCalc
+org.fitchfamily.android.gsmlocation
+com.reecedunn.espeak
+com.android.talkback
+SecureElement
+MusicFX
+DynamicSystemInstallationService
+BackupRestoreConfirmation
+SharedStorageBackup
+LocalTransport
+OneTimeInitializer
+PrintRecommendationService
 Browser
 Browser2
 Jelly
@@ -81,7 +126,6 @@ PhotoTable
 WallpaperBackup
 WallpaperPicker
 WallpaperPicker2
-BlissPapers
 EasterEgg
 PrintSpooler
 BuiltInPrintService
@@ -108,3 +152,5 @@ SimAppDialog
 Traceur
 QuickSearchBox
 SearchLauncherQuickStep
+CtsShimPrebuilt
+CtsShimPrivPrebuilt
