@@ -57,6 +57,8 @@ while [ $i -lt 60 ]; do
             settings put global device_idle_constants "light_after_inactive_to=120000,light_pre_idle_to=180000,light_idle_to=300000,inactive_to=300000,sensing_to=60000,locating_to=15000,motion_inactive_to=180000,idle_after_inactive_to=300000"
             settings put system screen_off_timeout 60000
             settings put system accelerometer_rotation 1
+            # Tema oscuro por defecto en primer arranque (contraste nítido en Quick Settings; cambiable en Ajustes)
+            cmd uimode night yes >/dev/null 2>&1 || true
             setprop persist.sys.timezone America/Caracas
             settings put global tr10rs1_a11_init 1
         fi
@@ -64,9 +66,7 @@ while [ $i -lt 60 ]; do
         device_config put runtime_native usap_pool_enabled false >/dev/null 2>&1 || true
         # Desactivar WebView multiprocess real (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
-        # Fijar Rootless Launcher3 Go como único lanzador Home y ocultar la actividad Home de BlissLauncher
-        # (conservando com.android.quickstep.RecentsActivity + TouchInteractionService para el botón cuadrado)
-        pm disable com.android.launcher3/com.bliss.launcher.BlissLauncher >/dev/null 2>&1 || true
+        # Fijar Rootless Launcher3 Go como lanzador Home por defecto (sin deshabilitar BlissLauncher para que OverviewComponentObserver / botón cuadrado Recents funcione sin crashes)
         cmd package set-home-activity amirz.rootless.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity >/dev/null 2>&1 || true
         # Conceder permisos de almacenamiento a Galería AOSP
         pm grant com.android.gallery3d android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true

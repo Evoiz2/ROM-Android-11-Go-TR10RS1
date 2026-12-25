@@ -14,6 +14,7 @@ GoogleLoginService
 GoogleOneTimeInitializer
 GooglePartnerSetup
 SetupWizard
+Provision
 Velvet
 
 # --- Telefonía / Módem / SMS / CellBroadcast (tablet solo Wi-Fi) ---

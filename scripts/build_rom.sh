@@ -509,9 +509,12 @@ done
 sudo mkdir -p "$VENDOR_PREFIX/overlay" "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware/rtl_bt" \
               "$SYS_PREFIX/lib/firmware/rtl_bt" "$SYS_PREFIX/etc/firmware/rtl_bt" \
               "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules"
+sudo mkdir -p "$VENDOR_PREFIX/overlay" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
 sudo cp "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk"
-sudo cp "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk"
-sudo chmod 0644 "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk"
+# Android 11 Treble RRO rule: overlays targeting /system_ext/priv-app/SystemUI must live in /product/overlay/ (not /vendor/overlay/)
+sudo cp "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
+sudo chmod 0755 "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
+sudo chmod 0644 "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
 
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/init.sh" "$VENDOR_PREFIX/etc/init.sh"
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/mixer_paths.xml" "$VENDOR_PREFIX/etc/mixer_paths.xml"
