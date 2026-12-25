@@ -926,6 +926,8 @@ mkbootimg \
 cp "$ROOT_DIR/flash/partition.tbl" "$RELEASE_DIR/partition.tbl"
 cp "$ROOT_DIR/flash/flash_tr10rs1.sh" "$RELEASE_DIR/flash_tr10rs1.sh"
 cp "$ROOT_DIR/flash/flash_tr10rs1.bat" "$RELEASE_DIR/flash_tr10rs1.bat"
+# Guarantee Windows CRLF (\r\n) on flash_tr10rs1.bat (LF breaks cmd.exe call/goto byte offsets!)
+sed -i 's/\r$//; s/$/\r/' "$RELEASE_DIR/flash_tr10rs1.bat"
 chmod +x "$RELEASE_DIR/flash_tr10rs1.sh"
 
 pushd "$ROOT_DIR/out" >/dev/null
