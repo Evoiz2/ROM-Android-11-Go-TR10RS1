@@ -69,8 +69,14 @@ while [ $i -lt 60 ]; do
         device_config put activity_manager bg_auto_restrict_min_pss_kb 32768 >/dev/null 2>&1 || true
         # Desactivar WebView multiprocess real (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
-        # Fijar Rootless Launcher3 Go como lanzador Home por defecto (sin deshabilitar BlissLauncher para que OverviewComponentObserver / botón cuadrado Recents funcione sin crashes)
+        # Fijar Rootless Launcher3 Go como lanzador Home oficial vía RoleManager Android 11 (sin selector al inicio)
+        # manteniendo com.android.launcher3 habilitado para el botón cuadrado (Recents / TouchInteractionService)
+        cmd role add-role-holder --user 0 android.app.role.HOME amirz.rootless.nexuslauncher >/dev/null 2>&1 || true
         cmd package set-home-activity amirz.rootless.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity >/dev/null 2>&1 || true
+        # Si ResolverActivity (selector de inicio) ya se había abierto antes de asignar el rol, cerrarlo y abrir Home
+        if dumpsys activity activities 2>/dev/null | grep -q "ResolverActivity"; then
+            am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true
+        fi
         # Conceder permisos de almacenamiento a Galería AOSP
         pm grant com.android.gallery3d android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
         pm grant com.android.gallery3d android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
