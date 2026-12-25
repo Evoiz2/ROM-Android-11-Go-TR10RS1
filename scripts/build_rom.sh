@@ -12,11 +12,16 @@ ISO_URL="${ISO_URL:-https://archive.org/download/androidx86-11-isos/Android%2011
 HOUDINI11_URL="${HOUDINI11_URL:-https://github.com/supremegamers/vendor_intel_proprietary_houdini/archive/81f2a51ef539a35aead396ab7fce2adf89f46e88.zip}"
 BASE_ZIP_URL="${BASE_ZIP_URL:-https://github.com/PotatoCharge/ROM-Android-6.0-TR10RS1/releases/download/v1.1/ROM.ANDROID.6.0.TR10RS1.zip}"
 WEBVIEW_URL="${WEBVIEW_URL:-https://github.com/JonaNorman/WebViewPackage/releases/download/google/122.0.6261.64_min26_x86.apk}"
-AURORA_URL="${AURORA_URL:-https://f-droid.org/repo/com.aurora.store_78.apk}"
+AURORA_URL="${AURORA_URL:-https://f-droid.org/repo/com.aurora.store_77.apk}"
 VIA_URL="${VIA_URL:-https://res.viayoo.com/v1/via-release.apk}"
 VIA_FALLBACK_URL="${VIA_FALLBACK_URL:-https://web.archive.org/web/2026id_/https://res.viayoo.com/v1/via-release.apk}"
 NEWPIPE_URL="${NEWPIPE_URL:-https://github.com/TeamNewPipe/NewPipe/releases/download/v0.29.3/NewPipe_v0.29.3.apk}"
 LAUNCHER3GO_URL="${LAUNCHER3GO_URL:-https://github.com/amirzaidi/Launcher3/releases/download/Pixel-v3.9.1/Launcher3-l3go-release.apk}"
+MICROG_GMS_URL="${MICROG_GMS_URL:-https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.google.android.gms-252432036.apk}"
+MICROG_COMPANION_URL="${MICROG_COMPANION_URL:-https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.android.vending-84022636.apk}"
+MICROG_GSF_URL="${MICROG_GSF_URL:-https://github.com/microg/GsfProxy/releases/download/v0.1.0/GsfProxy.apk}"
+BAKSMALI_URL="${BAKSMALI_URL:-https://github.com/baksmali/smali/releases/download/3.0.10/baksmali-3.0.10-fat-release.jar}"
+SMALI_URL="${SMALI_URL:-https://github.com/baksmali/smali/releases/download/3.0.10/smali-3.0.10-fat-release.jar}"
 
 cleanup() {
   if mountpoint -q "$WORK_DIR/mnt_sys" 2>/dev/null; then
@@ -65,6 +70,21 @@ fi
 if [ ! -s "$DL_DIR/Launcher3Go.apk" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/Launcher3Go.apk" "$LAUNCHER3GO_URL"
   unzip -tq "$DL_DIR/Launcher3Go.apk" >/dev/null
+fi
+if [ ! -s "$DL_DIR/GmsCore.apk" ]; then
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/GmsCore.apk" "$MICROG_GMS_URL"
+fi
+if [ ! -s "$DL_DIR/Phonesky.apk" ]; then
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/Phonesky.apk" "$MICROG_COMPANION_URL"
+fi
+if [ ! -s "$DL_DIR/GsfProxy.apk" ]; then
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/GsfProxy.apk" "$MICROG_GSF_URL"
+fi
+if [ ! -s "$DL_DIR/baksmali.jar" ]; then
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/baksmali.jar" "$BAKSMALI_URL"
+fi
+if [ ! -s "$DL_DIR/smali.jar" ]; then
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/smali.jar" "$SMALI_URL"
 fi
 
 echo "[3/7] Extracting Android-x86 11 (x86 32-bit) initrd.img & system image..."
@@ -307,21 +327,43 @@ for pfx in "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX"; do
     "$pfx/app/ViaBrowser" "$pfx/app/NewPipe" "$pfx/app/Launcher3Go"
 done
 
-# Install Google Android System WebView 122 (x86 32-bit), Aurora Store 4.8.6, Via Browser, NewPipe, Rootless Launcher3 Go
+# Install Google Android System WebView 122 (x86 32-bit), Aurora Store 4.8.5, Via Browser, NewPipe, Rootless Launcher3 Go & microG (3 modules)
 sudo mkdir -p "$SYS_PREFIX/app/webview" "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
-              "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" "$SYS_PREFIX/etc/permissions"
+              "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" \
+              "$SYS_PREFIX/priv-app/GmsCore" "$SYS_PREFIX/priv-app/Phonesky" "$SYS_PREFIX/priv-app/GsfProxy" \
+              "$SYS_PREFIX/etc/permissions" "$SYS_PREFIX/etc/sysconfig"
 sudo cp "$DL_DIR/GoogleWebView_x86.apk" "$SYS_PREFIX/app/webview/webview.apk"
 sudo cp "$DL_DIR/AuroraStore.apk" "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk"
 sudo cp "$DL_DIR/ViaBrowser.apk" "$SYS_PREFIX/app/ViaBrowser/ViaBrowser.apk"
 sudo cp "$DL_DIR/NewPipe.apk" "$SYS_PREFIX/app/NewPipe/NewPipe.apk"
 sudo cp "$DL_DIR/Launcher3Go.apk" "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk"
+sudo cp "$DL_DIR/GmsCore.apk" "$SYS_PREFIX/priv-app/GmsCore/GmsCore.apk"
+sudo cp "$DL_DIR/Phonesky.apk" "$SYS_PREFIX/priv-app/Phonesky/Phonesky.apk"
+sudo cp "$DL_DIR/GsfProxy.apk" "$SYS_PREFIX/priv-app/GsfProxy/GsfProxy.apk"
+sudo cp "$ROOT_DIR/system_mods/etc/permissions/privapp-permissions-microg.xml" "$SYS_PREFIX/etc/permissions/privapp-permissions-microg.xml"
+sudo cp "$ROOT_DIR/system_mods/etc/sysconfig/microg.xml" "$SYS_PREFIX/etc/sysconfig/microg.xml"
 sudo chmod 0755 "$SYS_PREFIX/app/webview" "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
-                "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go"
+                "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" \
+                "$SYS_PREFIX/priv-app/GmsCore" "$SYS_PREFIX/priv-app/Phonesky" "$SYS_PREFIX/priv-app/GsfProxy"
 sudo chmod 0644 "$SYS_PREFIX/app/webview/webview.apk" \
                 "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk" \
                 "$SYS_PREFIX/app/ViaBrowser/ViaBrowser.apk" \
                 "$SYS_PREFIX/app/NewPipe/NewPipe.apk" \
-                "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk"
+                "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk" \
+                "$SYS_PREFIX/priv-app/GmsCore/GmsCore.apk" \
+                "$SYS_PREFIX/priv-app/Phonesky/Phonesky.apk" \
+                "$SYS_PREFIX/priv-app/GsfProxy/GsfProxy.apk" \
+                "$SYS_PREFIX/etc/permissions/privapp-permissions-microg.xml" \
+                "$SYS_PREFIX/etc/sysconfig/microg.xml"
+
+# Patch services.jar for native Android 11 microG Signature Spoofing (strictly com.google.android.gms & com.android.vending)
+echo "Patching services.jar for microG Signature Spoofing (Android 11 API 30)..."
+sudo python3 "$ROOT_DIR/scripts/patch_sigspoof.py" \
+  "$SYS_PREFIX/framework/services.jar" \
+  "$DL_DIR/baksmali.jar" \
+  "$DL_DIR/smali.jar"
+# Remove pre-existing unpatched services.{art,odex,vdex} so ART compiles/runs our patched services.jar cleanly
+sudo rm -f "$SYS_PREFIX/framework/oat/x86/services."* "$SYS_PREFIX/framework/oat/x86_64/services."*
 
 # Install Intel Houdini 11 (armeabi-v7a 32-bit ONLY — native 32-bit x86 bridge, SSE4.2 compatible)
 echo "Installing Intel Houdini 11 (armeabi-v7a 32-bit, SSE4.2 compatible)..."

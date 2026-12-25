@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.tr10rs1.framework.gooverlay">
     <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
+    <permission
+        android:name="android.permission.FAKE_PACKAGE_SIGNATURE"
+        android:protectionLevel="normal" />
     <overlay
         android:targetPackage="android"
         android:priority="100"
