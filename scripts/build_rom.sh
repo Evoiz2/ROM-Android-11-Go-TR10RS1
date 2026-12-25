@@ -268,13 +268,13 @@ unzip -q "$DL_DIR/houdini11.zip" -d "$WORK_DIR/houdini11_unpacked"
 HOUDINI_PREBUILTS="$(find "$WORK_DIR/houdini11_unpacked" -maxdepth 2 -type d -name prebuilts | head -n 1)"
 [ -n "$HOUDINI_PREBUILTS" ] && [ -d "$HOUDINI_PREBUILTS" ] || { echo "Error: prebuilts/ missing in houdini11.zip" >&2; exit 1; }
 
-# Remove conflicting libndk_translation if present in base image
+# Remove conflicting libndk_translation & any dangling binfmt_misc symlinks if present in base image
 sudo rm -rf \
   "$SYS_PREFIX/bin/arm" "$SYS_PREFIX/bin/arm64" \
   "$SYS_PREFIX/lib/libndk_translation"*.so "$SYS_PREFIX/lib64/libndk_translation"*.so \
   "$SYS_PREFIX/lib/arm" "$SYS_PREFIX/lib64/arm64" \
   "$SYS_PREFIX/etc/init/ndk_translation.rc" "$VENDOR_PREFIX/etc/init/ndk_translation.rc" \
-  "$SYS_PREFIX/etc/binfmt_misc/"* "$VENDOR_PREFIX/etc/binfmt_misc/"*
+  "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc"
 
 sudo mkdir -p "$SYS_PREFIX/bin" "$SYS_PREFIX/lib" "$SYS_PREFIX/lib64" \
               "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc" "$SYS_PREFIX/etc/init"
@@ -382,6 +382,11 @@ sudo cp "$WORK_DIR/build.prop.new" "$SYS_PREFIX/build.prop"
 sudo chmod 0644 "$SYS_PREFIX/build.prop"
 
 # Install RRO overlay, vendor hardware init/configs, Goodix GT9271 firmware/IDC, and RTL8723BS BT firmware
+for d in "$VENDOR_PREFIX/overlay" "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware" "$SYS_PREFIX/lib/firmware" "$SYS_PREFIX/etc/firmware" "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules"; do
+  if sudo test -L "$d"; then
+    sudo rm -f "$d"
+  fi
+done
 sudo mkdir -p "$VENDOR_PREFIX/overlay" "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware/rtl_bt" \
               "$SYS_PREFIX/lib/firmware/rtl_bt" "$SYS_PREFIX/etc/firmware/rtl_bt" \
               "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules"
