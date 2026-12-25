@@ -1,6 +1,6 @@
 # ==============================================================================
-# Propiedades adicionales Android 11 Go (API 30, x86_64 + Houdini 11) para TR10RS1
-# Se fusionan al final de /system/build.prop reemplazando duplicados
+# Propiedades adicionales Android 11 Go 32-bit (API 30, x86 + Houdini 11) para TR10RS1
+# Base: Android-x86 11 (r-x86) x86 nativo + Kernel 6.6 LTS x86_64 (IA32_EMULATION)
 # ==============================================================================
 
 # --- Identidad del dispositivo ---
@@ -16,16 +16,18 @@ ro.carrier=wifi-only
 ro.radio.noril=yes
 ro.setupwizard.mode=DISABLED
 
-# --- Intel Houdini 11 Native Bridge (solo armeabi-v7a 32-bit sobre Atom Z3735F SSE4.2: ahorra RAM y peso) ---
-ro.product.cpu.abilist=x86_64,x86,armeabi-v7a,armeabi
+# --- Userspace 100% 32-bit x86 + Intel Houdini 11 (armeabi-v7a) sobre Atom Z3735F SSE4.2 ---
+ro.zygote=zygote32
+ro.product.cpu.abi=x86
+ro.product.cpu.abilist=x86,armeabi-v7a,armeabi
 ro.product.cpu.abilist32=x86,armeabi-v7a,armeabi
-ro.product.cpu.abilist64=x86_64
+ro.product.cpu.abilist64=
 ro.dalvik.vm.native.bridge=libhoudini.so
 ro.enable.native.bridge.exec=1
 ro.dalvik.vm.isa.arm=x86
 persist.sys.nativebridge=1
 
-# --- Perfil agresivo Android 11 Go para 1 GB RAM (objetivo <= 600-650 MB usados: PSI LMKD + sin USAP) ---
+# --- Perfil agresivo Android 11 Go para 1 GB RAM (objetivo ~420-500 MB usados: PSI LMKD + sin USAP) ---
 ro.config.low_ram=true
 ro.lmk.use_psi=true
 ro.lmk.use_minfree_levels=false
@@ -40,22 +42,16 @@ ro.lmk.kill_timeout_ms=100
 ro.sys.fw.bg_apps_limit=2
 ro.config.max_starting_bg=1
 ro.sys.sdcardfs=false
-# Desactivar USAP pool (ahorra 18 procesos ociosos usap64/usap32 = ~45-60 MB RAM real)
+# Desactivar USAP pool (elimina procesos ociosos usap32)
 dalvik.vm.usap_pool_enabled=false
 persist.device_config.runtime_native.usap_pool_enabled=false
-# Límite real de procesos en caché vía DeviceConfig Android 11 (baja de 32 -> 2 en caché, 1 vacío)
+# Límite real de procesos en caché vía DeviceConfig Android 11 (32 -> 2 en caché, 1 vacío)
 persist.device_config.activity_manager.max_cached_processes=2
 persist.device_config.activity_manager.bg_auto_restrict_min_pss_kb=32768
 # Desactivar Perfetto tracing daemons (traced + traced_probes) en segundo plano
 persist.traced.enable=0
 
-# --- Interfaz Android Puro (desactivar barra PC/taskbar/Boringdroid de Bliss OS) ---
-persist.bliss.disable_taskbar=true
-persist.bliss.disable_nav_handle=true
-persist.sys.pc_mode=false
-persist.sys.boringdroid.enable=false
-
-# --- ART / Dalvik Heap (1 GB RAM, x86_64 Go ajustado) ---
+# --- ART / Dalvik Heap (1 GB RAM, x86 32-bit Go ajustado; también forzado en /vendor/build.prop) ---
 dalvik.vm.heapstartsize=4m
 dalvik.vm.heapgrowthlimit=64m
 dalvik.vm.heapsize=192m
@@ -75,7 +71,8 @@ pm.dexopt.install=quicken
 pm.dexopt.bg-dexopt=speed-profile
 pm.dexopt.shared=quicken
 
-# --- HWUI & SurfaceFlinger (Bay Trail Gen7 + 1280x800 + 1 GB RAM) ---
+# --- HWUI, SurfaceFlinger & Offline Charger minui (Bay Trail Gen7 + 1280x800 + 1 GB RAM) ---
+ro.minui.pixel_format=BGRA_8888
 ro.surface_flinger.use_color_management=false
 ro.surface_flinger.supports_background_blur=0
 ro.surface_flinger.max_frame_buffer_acquired_buffers=2
@@ -92,7 +89,7 @@ ro.hwui.text_large_cache_width=1024
 ro.hwui.text_large_cache_height=512
 
 # --- WebView, Logs & Depuración (ADB abierto sin RSA para depuración de hardware) ---
-persist.sys.webview.vmsize=120000000
+persist.sys.webview.vmsize=110000000
 persist.logd.size=65536
 profiler.force_disable_err_rpt=1
 profiler.force_disable_ulog=1

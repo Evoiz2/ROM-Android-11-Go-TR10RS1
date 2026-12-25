@@ -1,4 +1,4 @@
-# TR10RS1 Bay Trail hardware hooks for Bliss OS 14 (Android 11 Go) /system/etc/init.sh
+# TR10RS1 Bay Trail hardware hooks for Android-x86 11 Go 32-bit (/system/etc/init.sh)
 # Sourced automatically by /system/etc/init.sh via hw_sh=/vendor/etc/init.sh
 
 function setup_tr10rs1_audio()
@@ -100,7 +100,8 @@ function init_hal_bluetooth()
     # OBDA8723:00 (RTL8723BS BT) es gestionado nativamente por el kernel hci_h5 serdev
     # con /lib/firmware/rtl_bt/rtl8723bs_fw.bin + rtl8723bs_config-OBDA8723.bin.
     # NO lanzar rtk_hciattach sobre la misma UART; arrancar el HAL Bluetooth de Android 11.
-    start vendor.bluetooth-1-1
+    start vendor.bluetooth-1-1 2>/dev/null || true
+    start vendor.bluetooth-1-0 2>/dev/null || true
 }
 
 function init_hal_camera()

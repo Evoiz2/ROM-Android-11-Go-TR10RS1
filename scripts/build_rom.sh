@@ -7,18 +7,16 @@ KERNEL_OUT="${KERNEL_OUT:-$ROOT_DIR/out/kernel_out}"
 OVERLAY_OUT="${OVERLAY_OUT:-$ROOT_DIR/out/overlay_out}"
 RELEASE_DIR="$ROOT_DIR/out/ROM_ANDROID_11_GO_TR10RS1"
 
-# Base Android 11 Go x86_64 (Bliss OS 14.10.3 FOSS Go, microG + sigspoof + Chromium WebView 129 x86/x86_64)
-ISO_URL="${ISO_URL:-https://sourceforge.net/projects/blissos-x86/files/Official/BlissOS14/FOSS/Go/Bliss-Go-v14.10.3-x86_64-OFFICIAL-foss-20241012.iso/download}"
+# Base: Pure AOSP Android-x86 11 (r-x86) native 32-bit x86 (zygote32 only, zero lib64/Bliss bloat)
+ISO_URL="${ISO_URL:-https://archive.org/download/androidx86-11-isos/Android%2011%20x86%20%28Userdebug%29.iso}"
 HOUDINI11_URL="${HOUDINI11_URL:-https://github.com/supremegamers/vendor_intel_proprietary_houdini/archive/81f2a51ef539a35aead396ab7fce2adf89f46e88.zip}"
 BASE_ZIP_URL="${BASE_ZIP_URL:-https://github.com/PotatoCharge/ROM-Android-6.0-TR10RS1/releases/download/v1.1/ROM.ANDROID.6.0.TR10RS1.zip}"
+WEBVIEW_URL="${WEBVIEW_URL:-https://github.com/JonaNorman/WebViewPackage/releases/download/google/122.0.6261.64_min26_x86.apk}"
 AURORA_URL="${AURORA_URL:-https://f-droid.org/repo/com.aurora.store_78.apk}"
 VIA_URL="${VIA_URL:-https://res.viayoo.com/v1/via-release.apk}"
 VIA_FALLBACK_URL="${VIA_FALLBACK_URL:-https://web.archive.org/web/2026id_/https://res.viayoo.com/v1/via-release.apk}"
 NEWPIPE_URL="${NEWPIPE_URL:-https://github.com/TeamNewPipe/NewPipe/releases/download/v0.29.3/NewPipe_v0.29.3.apk}"
 LAUNCHER3GO_URL="${LAUNCHER3GO_URL:-https://github.com/amirzaidi/Launcher3/releases/download/Pixel-v3.9.1/Launcher3-l3go-release.apk}"
-MICROG_GMS_URL="${MICROG_GMS_URL:-https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.google.android.gms-252432036.apk}"
-MICROG_COMPANION_URL="${MICROG_COMPANION_URL:-https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.android.vending-84022636.apk}"
-MICROG_GSF_URL="${MICROG_GSF_URL:-https://github.com/microg/GsfProxy/releases/download/v0.1.0/GsfProxy.apk}"
 
 cleanup() {
   if mountpoint -q "$WORK_DIR/mnt_sys" 2>/dev/null; then
@@ -36,11 +34,11 @@ test -s "$KERNEL_OUT/acpi_override.cpio"
 test -s "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk"
 test -s "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk"
 
-echo "[2/7] Downloading Bliss OS 14.10.3 Go (Android 11), Houdini 11, TR10RS1 base images & FOSS apps..."
+echo "[2/7] Downloading Android-x86 11 (r-x86 32-bit), Houdini 11, Google WebView 122 x86, TR10RS1 base & FOSS apps..."
 DL_DIR="${DL_DIR:-$ROOT_DIR/work/downloads}"
 mkdir -p "$DL_DIR"
-if [ ! -s "$DL_DIR/bliss-go-14.10.3.iso" ]; then
-  curl -fL --retry 5 --retry-delay 5 --retry-all-errors -o "$DL_DIR/bliss-go-14.10.3.iso" "$ISO_URL"
+if [ ! -s "$DL_DIR/android11-x86-userdebug.iso" ]; then
+  curl -fL --retry 5 --retry-delay 5 --retry-all-errors -A "Mozilla/5.0" -o "$DL_DIR/android11-x86-userdebug.iso" "$ISO_URL"
 fi
 if [ ! -s "$DL_DIR/houdini11.zip" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/houdini11.zip" "$HOUDINI11_URL"
@@ -48,6 +46,10 @@ if [ ! -s "$DL_DIR/houdini11.zip" ]; then
 fi
 if [ ! -s "$DL_DIR/base60.zip" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/base60.zip" "$BASE_ZIP_URL"
+fi
+if [ ! -s "$DL_DIR/GoogleWebView_x86.apk" ]; then
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/GoogleWebView_x86.apk" "$WEBVIEW_URL"
+  unzip -tq "$DL_DIR/GoogleWebView_x86.apk" >/dev/null
 fi
 if [ ! -s "$DL_DIR/AuroraStore.apk" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/AuroraStore.apk" "$AURORA_URL"
@@ -64,19 +66,10 @@ if [ ! -s "$DL_DIR/Launcher3Go.apk" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/Launcher3Go.apk" "$LAUNCHER3GO_URL"
   unzip -tq "$DL_DIR/Launcher3Go.apk" >/dev/null
 fi
-if [ ! -s "$DL_DIR/GmsCore.apk" ]; then
-  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/GmsCore.apk" "$MICROG_GMS_URL"
-fi
-if [ ! -s "$DL_DIR/Phonesky.apk" ]; then
-  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/Phonesky.apk" "$MICROG_COMPANION_URL"
-fi
-if [ ! -s "$DL_DIR/GsfProxy.apk" ]; then
-  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/GsfProxy.apk" "$MICROG_GSF_URL"
-fi
 
-echo "[3/7] Extracting Bliss OS 14.10.3 Go initrd.img & system image..."
-7z l "$DL_DIR/bliss-go-14.10.3.iso" | grep -E "initrd|system|ramdisk" || true
-7z x -y -o"$WORK_DIR/iso" "$DL_DIR/bliss-go-14.10.3.iso" initrd.img system.sfs system.efs system.img >/dev/null 2>&1 || true
+echo "[3/7] Extracting Android-x86 11 (x86 32-bit) initrd.img & system image..."
+7z l "$DL_DIR/android11-x86-userdebug.iso" | grep -E "initrd|system|ramdisk" || true
+7z x -y -o"$WORK_DIR/iso" "$DL_DIR/android11-x86-userdebug.iso" initrd.img system.sfs system.efs system.img >/dev/null 2>&1 || true
 test -s "$WORK_DIR/iso/initrd.img" || { echo "Error: initrd.img missing from ISO" >&2; exit 1; }
 
 ROOTFS_MODE="dir"
@@ -95,14 +88,14 @@ elif [ -s "$WORK_DIR/iso/system.img" ]; then
   mv "$WORK_DIR/iso/system.img" "$WORK_DIR/system_raw.img"
   ROOTFS_MODE="ext4"
 else
-  echo "Error: Neither system.sfs nor system.img found inside Bliss OS 14 ISO!" >&2
+  echo "Error: Neither system.sfs nor system.img found inside Android-x86 11 ISO!" >&2
   ls -la "$WORK_DIR/iso" >&2
   exit 1
 fi
-rm -f "$WORK_DIR/iso/system.sfs" "$WORK_DIR/iso/system.efs" "$DL_DIR/bliss-go-14.10.3.iso"
+rm -f "$WORK_DIR/iso/system.sfs" "$WORK_DIR/iso/system.efs" "$DL_DIR/android11-x86-userdebug.iso"
 
 if [ "$ROOTFS_MODE" = "ext4" ]; then
-  # Expand ext4 loop image by +512 MiB so injecting Houdini 11 + apps + firmware never hits ENOSPC
+  # Expand ext4 loop image by +512 MiB so injecting Houdini 11 + WebView 122 + apps + firmware never hits ENOSPC
   e2fsck -fy "$WORK_DIR/system_raw.img" || true
   truncate -s +512M "$WORK_DIR/system_raw.img"
   resize2fs "$WORK_DIR/system_raw.img"
@@ -122,7 +115,7 @@ unzip -q -j "$DL_DIR/base60.zip" \
   -d "$RELEASE_DIR"
 rm -f "$DL_DIR/base60.zip"
 
-echo "[5/7] Customizing Android 11 Go System-as-Root for TR10RS1..."
+echo "[5/7] Customizing Android-x86 11 Go (32-bit x86) System-as-Root for TR10RS1..."
 SYS_PREFIX="$ROOTFS/system"
 if ! sudo test -f "$SYS_PREFIX/build.prop" && sudo test -f "$ROOTFS/build.prop"; then
   SYS_PREFIX="$ROOTFS"
@@ -149,9 +142,11 @@ echo "VENDOR_PREFIX=$VENDOR_PREFIX"
 echo "PRODUCT_PREFIX=$PRODUCT_PREFIX"
 echo "SYSEXT_PREFIX=$SYSEXT_PREFIX"
 
-# Log preinstalled WebView (Bliss OS 14.10.3 ships Chromium WebView 129 x86+x86_64)
-echo "=== Preinstalled WebView packages ==="
-sudo find "$ROOTFS" -maxdepth 4 -iname "*webview*" 2>/dev/null || true
+# Log preinstalled base build.prop ABI, DRI drivers, Launchers, and WebView for full build transparency
+echo "=== Base ISO ABI / DRI / Launchers / WebView ==="
+sudo grep -E "ro\.product\.cpu\.|ro\.build\.fingerprint|ro\.treble|ro\.zygote|native\.bridge" "$SYS_PREFIX/build.prop" "$VENDOR_PREFIX/build.prop" 2>/dev/null || true
+sudo ls -la "$VENDOR_PREFIX/lib/dri" "$SYS_PREFIX/lib/dri" 2>/dev/null || true
+sudo find "$ROOTFS" -maxdepth 4 \( -iname "*webview*" -o -iname "*launcher*" -o -iname "*taskbar*" \) 2>/dev/null || true
 
 # Debloat heavy/unwanted system apps across system, product, and system_ext
 while IFS= read -r line; do
@@ -162,31 +157,10 @@ while IFS= read -r line; do
   done
 done < "$ROOT_DIR/system_mods/debloat_list.txt"
 
-# Remove Bliss user_app auto-installers (e.g. OpenCamera which lags on AtomISP; keep AOSP Camera2/Snap)
-if sudo test -d "$SYS_PREFIX/etc/user_app"; then
-  echo "Cleaning preinstalled /system/etc/user_app/ (OpenCamera / extra user APKs)..."
-  sudo ls -la "$SYS_PREFIX/etc/user_app/" || true
-  sudo rm -f "$SYS_PREFIX/etc/user_app/"*.apk
-fi
-
-# Remove Bliss OS / GVisualMod / Accent / IconPack / Font / Navbar / WiFi / Signal theme overlays
-# and SystemUI QSTile / VolumePanel plugins (~240+ bloat APKs that slow PackageManager & bloat SystemUI RAM).
-# Keep ONLY stock 3-button / gestural navigation mode overlays for pure Android look.
-echo "Cleaning ~240+ Bliss OS / GVisualMod theme overlays, QSTiles & VolumePanels for pure stock Android..."
-if sudo test -d "$PRODUCT_PREFIX/overlay"; then
-  sudo find "$PRODUCT_PREFIX/overlay" -mindepth 1 -maxdepth 1 \
-    ! -name 'NavigationBarMode3Button' \
-    ! -name 'NavigationBarModeGestural' \
-    ! -name 'GesturalNavigationOverlayHidden.apk' \
-    -exec rm -rf {} +
-fi
-sudo rm -rf "$SYS_PREFIX/app/"QSTile* "$SYS_PREFIX/app/"QStile* \
-            "$SYS_PREFIX/app/"*Panel "$PRODUCT_PREFIX/app/"QSTile* "$PRODUCT_PREFIX/app/"QStile*
-
 # Guaranteed removal by EXACT AndroidManifest <manifest package="..."> attribute across all partitions.
-# Uses binary AXML parsing (zero substring false positives like "com.android.se" matching "com.android.settings"!).
-# Note: keep com.android.launcher3 (Launcher3QuickStepGo/Launcher3QuickStep) strictly as Android 11 Recents provider
-# so the Square multitasking button works while Rootless Launcher3 Go stays the default Home launcher!
+# Uses binary AXML parsing (zero substring false positives!).
+# Keep com.android.launcher3 (AOSP Launcher3QuickStep) as Android 11 Recents provider if present,
+# while Rootless Launcher3 Go stays the default Home launcher!
 sudo python3 - "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX" <<'PY'
 import glob, os, shutil, struct, sys, zipfile
 
@@ -197,6 +171,7 @@ ban_pkgs = {
     "com.android.development",
     "org.zeroxlab.util.tscal",
     "com.android.browser",
+    "org.chromium.webview_shell",
     "org.lineageos.jelly",
     "net.sourceforge.opencamera",
     "com.farmerbb.taskbar",
@@ -207,23 +182,8 @@ ban_pkgs = {
     "org.blissroms.aboutbliss",
     "org.blissroms.blissify",
     "eu.faircode.email",
-    "com.machiav3lli.fdroid",
-    "player.phonograph.plus",
-    "at.bitfire.davdroid",
-    "de.marmaro.krt.ffupdater",
     "com.stevesoltys.seedvault",
-    "org.calyxos.backup.contacts",
     "com.googlecode.eyesfree.setorientation",
-    "org.eu.droid_ng.jellyfish",
-    "yetzio.yetcalc",
-    "org.omnirom.omnijaws",
-    "org.omnirom.omnistyle",
-    "org.exthmui.softap",
-    "org.exthmui.game",
-    "com.asus.stitchimage",
-    "com.asus.stitchimage.service",
-    "com.asus.stitchimage.overlay",
-    "org.fitchfamily.android.gsmlocation",
     "com.reecedunn.espeak",
     "com.android.talkback",
     "com.android.se",
@@ -235,30 +195,21 @@ ban_pkgs = {
     "com.android.dynsystem",
     "com.android.settings.intelligence",
     "com.android.systemui.plugin.globalactions.wallet",
-    "org.lineageos.customization",
-    "com.custom.fonts",
-    "ch.deletescape.lawnchair",
-    "app.lawnchair",
-    "org.lineageos.trebuchet",
-    "org.fdroid.fdroid",
-    "org.fdroid.fdroid.privileged",
-    "com.aurora.adroid",
     "com.android.bookmarkprovider",
+    "com.android.webview",
+    "com.google.android.webview",
 }
 
 protected_pkgs = {
     "com.android.systemui",
     "com.android.settings",
-    "com.android.webview",
+    "com.android.networkstack",
     "com.android.networkstack.inprocess",
     "com.android.networkstack.permissionconfig",
     "com.android.packageinstaller",
     "com.android.documentsui",
     "com.android.launcher3",
     "amirz.rootless.nexuslauncher",
-    "com.google.android.gms",
-    "com.android.vending",
-    "com.google.android.gsf",
 }
 
 def get_apk_package(apk_path):
@@ -345,9 +296,10 @@ for pfx in prefixes:
                     break
 PY
 
-# Clean any older/duplicate microG or Aurora/Via/NewPipe/Launcher folders before installing our exact versions
+# Clean any older WebView/microG/Aurora/Via/NewPipe/Launcher folders before installing our exact versions
 for pfx in "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX"; do
   sudo rm -rf \
+    "$pfx/app/webview" "$pfx/app/WebViewGoogle" "$pfx/app/BromiteWebView" \
     "$pfx/priv-app/GmsCore" "$pfx/priv-app/MicroGGmsCore" "$pfx/priv-app/PrebuiltGmsCore" \
     "$pfx/priv-app/FakeStore" "$pfx/priv-app/Phonesky" "$pfx/priv-app/MicroGFakeStore" \
     "$pfx/priv-app/GsfProxy" "$pfx/priv-app/MicroGGsfProxy" \
@@ -355,42 +307,31 @@ for pfx in "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX"; do
     "$pfx/app/ViaBrowser" "$pfx/app/NewPipe" "$pfx/app/Launcher3Go"
 done
 
-# Install Aurora Store 4.8.6, Via Browser, NewPipe, Rootless Launcher3 Go (same as 8.1) & latest microG (3 modules)
-sudo mkdir -p "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
-              "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" \
-              "$SYS_PREFIX/priv-app/GmsCore" "$SYS_PREFIX/priv-app/Phonesky" "$SYS_PREFIX/priv-app/GsfProxy" \
-              "$SYS_PREFIX/etc/permissions" "$SYS_PREFIX/etc/sysconfig"
+# Install Google Android System WebView 122 (x86 32-bit), Aurora Store 4.8.6, Via Browser, NewPipe, Rootless Launcher3 Go
+sudo mkdir -p "$SYS_PREFIX/app/webview" "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
+              "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" "$SYS_PREFIX/etc/permissions"
+sudo cp "$DL_DIR/GoogleWebView_x86.apk" "$SYS_PREFIX/app/webview/webview.apk"
 sudo cp "$DL_DIR/AuroraStore.apk" "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk"
 sudo cp "$DL_DIR/ViaBrowser.apk" "$SYS_PREFIX/app/ViaBrowser/ViaBrowser.apk"
 sudo cp "$DL_DIR/NewPipe.apk" "$SYS_PREFIX/app/NewPipe/NewPipe.apk"
 sudo cp "$DL_DIR/Launcher3Go.apk" "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk"
-sudo cp "$DL_DIR/GmsCore.apk" "$SYS_PREFIX/priv-app/GmsCore/GmsCore.apk"
-sudo cp "$DL_DIR/Phonesky.apk" "$SYS_PREFIX/priv-app/Phonesky/Phonesky.apk"
-sudo cp "$DL_DIR/GsfProxy.apk" "$SYS_PREFIX/priv-app/GsfProxy/GsfProxy.apk"
-sudo cp "$ROOT_DIR/system_mods/etc/permissions/privapp-permissions-microg.xml" "$SYS_PREFIX/etc/permissions/privapp-permissions-microg.xml"
-sudo cp "$ROOT_DIR/system_mods/etc/sysconfig/microg.xml" "$SYS_PREFIX/etc/sysconfig/microg.xml"
-sudo chmod 0755 "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
-                "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" \
-                "$SYS_PREFIX/priv-app/GmsCore" "$SYS_PREFIX/priv-app/Phonesky" "$SYS_PREFIX/priv-app/GsfProxy"
-sudo chmod 0644 "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk" \
+sudo chmod 0755 "$SYS_PREFIX/app/webview" "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
+                "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go"
+sudo chmod 0644 "$SYS_PREFIX/app/webview/webview.apk" \
+                "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk" \
                 "$SYS_PREFIX/app/ViaBrowser/ViaBrowser.apk" \
                 "$SYS_PREFIX/app/NewPipe/NewPipe.apk" \
-                "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk" \
-                "$SYS_PREFIX/priv-app/GmsCore/GmsCore.apk" \
-                "$SYS_PREFIX/priv-app/Phonesky/Phonesky.apk" \
-                "$SYS_PREFIX/priv-app/GsfProxy/GsfProxy.apk" \
-                "$SYS_PREFIX/etc/permissions/privapp-permissions-microg.xml" \
-                "$SYS_PREFIX/etc/sysconfig/microg.xml"
+                "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk"
 
-# Install Intel Houdini 11 (armeabi-v7a 32-bit ONLY — saves ~50 MB compressed & ~25-35% RAM per ARM app on 1 GB RAM)
-echo "Installing Intel Houdini 11 (armeabi-v7a 32-bit only, SSE4.2 compatible)..."
+# Install Intel Houdini 11 (armeabi-v7a 32-bit ONLY — native 32-bit x86 bridge, SSE4.2 compatible)
+echo "Installing Intel Houdini 11 (armeabi-v7a 32-bit, SSE4.2 compatible)..."
 rm -rf "$WORK_DIR/houdini11_unpacked"
 mkdir -p "$WORK_DIR/houdini11_unpacked"
 unzip -q "$DL_DIR/houdini11.zip" -d "$WORK_DIR/houdini11_unpacked"
 HOUDINI_PREBUILTS="$(find "$WORK_DIR/houdini11_unpacked" -maxdepth 2 -type d -name prebuilts | head -n 1)"
 [ -n "$HOUDINI_PREBUILTS" ] && [ -d "$HOUDINI_PREBUILTS" ] || { echo "Error: prebuilts/ missing in houdini11.zip" >&2; exit 1; }
 
-# Remove conflicting libndk_translation, any 64-bit arm64 bridge, & dangling houdini/binfmt_misc symlinks
+# Remove conflicting libndk_translation, any old/0-byte houdini, & dangling binfmt_misc symlinks
 sudo rm -rf \
   "$SYS_PREFIX/bin/arm" "$SYS_PREFIX/bin/arm64" \
   "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/houdini64" \
@@ -420,20 +361,34 @@ on property:ro.enable.native.bridge.exec=1
     copy /system/etc/binfmt_misc/arm_exe /proc/sys/fs/binfmt_misc/register
     copy /system/etc/binfmt_misc/arm_dyn /proc/sys/fs/binfmt_misc/register
 RC
-sudo chmod 0755 "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/arm/linker"
+# Replace stock Android-x86 enable_nativebridge (which tries to wget old houdini) with local binfmt_misc registration
+cat <<'NB' | sudo tee "$SYS_PREFIX/bin/enable_nativebridge" >/dev/null
+#!/system/bin/sh
+# TR10RS1: Houdini 11 (armeabi-v7a 32-bit) is preinstalled in /system; only register binfmt_misc locally.
+[ -d /proc/sys/fs/binfmt_misc ] || mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc 2>/dev/null || true
+if [ ! -e /proc/sys/fs/binfmt_misc/arm_exe ] && [ -r /system/etc/binfmt_misc/arm_exe ]; then
+    cat /system/etc/binfmt_misc/arm_exe > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
+fi
+if [ ! -e /proc/sys/fs/binfmt_misc/arm_dyn ] && [ -r /system/etc/binfmt_misc/arm_dyn ]; then
+    cat /system/etc/binfmt_misc/arm_dyn > /proc/sys/fs/binfmt_misc/register 2>/dev/null || true
+fi
+exit 0
+NB
+sudo chmod 0755 "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/arm/linker" "$SYS_PREFIX/bin/enable_nativebridge"
 sudo chmod 0644 "$SYS_PREFIX/lib/libhoudini.so" \
                 "$SYS_PREFIX/etc/init/houdini.rc" \
                 "$SYS_PREFIX/etc/binfmt_misc/"* "$VENDOR_PREFIX/etc/binfmt_misc/"*
 sudo find "$SYS_PREFIX/lib/arm" -type d -exec chmod 0755 {} +
 sudo find "$SYS_PREFIX/lib/arm" -type f -exec chmod 0644 {} +
-sudo chown -R root:root "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/arm" \
+sudo chown -R root:root "$SYS_PREFIX/bin/houdini" "$SYS_PREFIX/bin/arm" "$SYS_PREFIX/bin/enable_nativebridge" \
   "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/lib/arm" \
   "$SYS_PREFIX/etc/binfmt_misc" "$VENDOR_PREFIX/etc/binfmt_misc" "$SYS_PREFIX/etc/init/houdini.rc"
 ls -lh "$SYS_PREFIX/lib/libhoudini.so" "$SYS_PREFIX/bin/houdini"
 rm -rf "$WORK_DIR/houdini11_unpacked" "$DL_DIR/houdini11.zip"
 
-# Merge build.prop cleanly (system/build.prop + ABI props in vendor/odm build.prop)
-sudo python3 - "$SYS_PREFIX/build.prop" "$ROOT_DIR/system_mods/build_a11_append.prop" "$WORK_DIR/build.prop.new" "$VENDOR_PREFIX/build.prop" "$ROOTFS/odm/etc/build.prop" <<'PY'
+# Merge build.prop cleanly (system/build.prop + ABI & Go heap props in vendor/odm build.prop & vendor/default.prop)
+sudo python3 - "$SYS_PREFIX/build.prop" "$ROOT_DIR/system_mods/build_a11_append.prop" "$WORK_DIR/build.prop.new" \
+  "$VENDOR_PREFIX/build.prop" "$VENDOR_PREFIX/default.prop" "$VENDOR_PREFIX/odm/etc/build.prop" <<'PY'
 import os, sys
 
 orig_path, add_path, out_path = sys.argv[1:4]
@@ -464,58 +419,70 @@ def merge_prop(src, dst, ov, order, header):
                     seen.add(k)
                     continue
             out_lines.append(s)
-    out_lines.append("")
-    out_lines.append(header)
-    for k in order:
-        if k not in seen:
-            out_lines.append(f"{k}={ov[k]}")
+    if order:
+        out_lines.append("")
+        out_lines.append(header)
+        for k in order:
+            if k not in seen:
+                out_lines.append(f"{k}={ov[k]}")
     with open(dst, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out_lines) + "\n")
 
-merge_prop(orig_path, out_path, overrides, order_add, "# --- TR10RS1 Android 11 Go additions ---")
+merge_prop(orig_path, out_path, overrides, order_add, "# --- TR10RS1 Android 11 Go 32-bit additions ---")
 
-abi_overrides = {
-    "ro.product.cpu.abilist": "x86_64,x86,armeabi-v7a,armeabi",
+# Override 32-bit ABI + Houdini + Go ART heap limits in vendor/odm prop files so vendor never overrides Go tuning!
+vendor_overrides = {
+    "ro.zygote": "zygote32",
+    "ro.product.cpu.abi": "x86",
+    "ro.product.cpu.abilist": "x86,armeabi-v7a,armeabi",
     "ro.product.cpu.abilist32": "x86,armeabi-v7a,armeabi",
-    "ro.product.cpu.abilist64": "x86_64",
-    "ro.vendor.product.cpu.abilist": "x86_64,x86,armeabi-v7a,armeabi",
+    "ro.product.cpu.abilist64": "",
+    "ro.vendor.product.cpu.abilist": "x86,armeabi-v7a,armeabi",
     "ro.vendor.product.cpu.abilist32": "x86,armeabi-v7a,armeabi",
-    "ro.vendor.product.cpu.abilist64": "x86_64",
-    "ro.odm.product.cpu.abilist": "x86_64,x86,armeabi-v7a,armeabi",
+    "ro.vendor.product.cpu.abilist64": "",
+    "ro.odm.product.cpu.abilist": "x86,armeabi-v7a,armeabi",
     "ro.odm.product.cpu.abilist32": "x86,armeabi-v7a,armeabi",
-    "ro.odm.product.cpu.abilist64": "x86_64",
+    "ro.odm.product.cpu.abilist64": "",
     "ro.dalvik.vm.native.bridge": "libhoudini.so",
     "ro.enable.native.bridge.exec": "1",
-    "ro.enable.native.bridge.exec64": "0",
     "ro.dalvik.vm.isa.arm": "x86",
     "ro.config.low_ram": "true",
+    "dalvik.vm.heapstartsize": "4m",
+    "dalvik.vm.heapgrowthlimit": "64m",
+    "dalvik.vm.heapsize": "192m",
+    "dalvik.vm.heaptargetutilization": "0.75",
+    "dalvik.vm.heapminfree": "512k",
+    "dalvik.vm.heapmaxfree": "2m",
 }
 for ep in extra_props:
-    if os.path.isfile(ep):
+    if os.path.isfile(ep) and not os.path.islink(ep):
         tmp = ep + ".new"
-        merge_prop(ep, tmp, abi_overrides, [], "# --- TR10RS1 Houdini 11 ABI overrides ---")
+        st_mode = os.stat(ep).st_mode & 0o777
+        merge_prop(ep, tmp, vendor_overrides, [], "# --- TR10RS1 32-bit & Go heap overrides ---")
         os.replace(tmp, ep)
-        os.chmod(ep, 0o644)
-        print(f"Updated ABI/low_ram props in {ep}")
+        os.chmod(ep, st_mode)
+        print(f"Updated 32-bit ABI & Go heap props in {ep}")
 PY
 sudo cp "$WORK_DIR/build.prop.new" "$SYS_PREFIX/build.prop"
 sudo chmod 0644 "$SYS_PREFIX/build.prop"
 
-# Install RRO overlay, vendor hardware init/configs, Goodix GT9271 firmware/IDC, and RTL8723BS BT firmware
+# Install RRO overlays (both in /product/overlay so they apply cleanly in both Treble & non-Treble Android 11)
 for d in "$VENDOR_PREFIX/overlay" "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware" "$SYS_PREFIX/lib/firmware" "$SYS_PREFIX/etc/firmware" "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules"; do
   if sudo test -L "$d"; then
     sudo rm -f "$d"
   fi
 done
-sudo mkdir -p "$VENDOR_PREFIX/overlay" "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware/rtl_bt" \
+sudo mkdir -p "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware/rtl_bt" \
               "$SYS_PREFIX/lib/firmware/rtl_bt" "$SYS_PREFIX/etc/firmware/rtl_bt" \
-              "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules"
-sudo mkdir -p "$VENDOR_PREFIX/overlay" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
-sudo cp "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk"
-# Android 11 Treble RRO rule: overlays targeting /system_ext/priv-app/SystemUI must live in /product/overlay/ (not /vendor/overlay/)
+              "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules" \
+              "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay" \
+              "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
+sudo rm -f "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk"
+sudo cp "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay/TR10RS1GoFrameworkOverlay.apk"
 sudo cp "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
-sudo chmod 0755 "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
-sudo chmod 0644 "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
+sudo chmod 0755 "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
+sudo chmod 0644 "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay/TR10RS1GoFrameworkOverlay.apk" \
+                "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
 
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/init.sh" "$VENDOR_PREFIX/etc/init.sh"
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/mixer_paths.xml" "$VENDOR_PREFIX/etc/mixer_paths.xml"
@@ -564,7 +531,7 @@ for so_path in cands:
 PY
 
 # Remove daemons for nonexistent TR10RS1 hardware & background telemetry/profiling
-# CRITICAL: also remove matching VINTF manifest fragments (thermal@*.xml, cas@*.xml) so SystemServer never blocks waiting on them!
+# CRITICAL: also remove matching VINTF manifest fragments (thermal@*.xml, cas@*.xml) so SystemServer never blocks!
 sudo rm -f \
   "$SYS_PREFIX/bin/powerbtnd" "$VENDOR_PREFIX/bin/powerbtnd" \
   "$SYS_PREFIX/etc/init/powerbtnd.rc" "$VENDOR_PREFIX/etc/init/powerbtnd.rc" \
@@ -676,11 +643,10 @@ sudo ln -sf /system/lib/firmware/shisp_2400b0_v21.bin "$SYS_PREFIX/etc/firmware/
 sudo ln -sf /system/lib/firmware/shisp_2400b0_v21.bin "$SYS_PREFIX/lib/firmware/intel/ipu/shisp_2400b0_v21.bin"
 rm -f "$ISP_FW_TMP"
 
-# Aggressive safe size trim for TR10RS1 (~400-500 MiB saved without losing hardware/app support):
-# 1) Strict firmware whitelist: keep ONLY the 6 TR10RS1 hardware firmware files + regulatory.db
+# 1) Strict firmware whitelist: keep ONLY TR10RS1 hardware firmware files + regulatory.db
 echo "Trimming firmware to strict TR10RS1 whitelist + unused GPU/PC/font/media bloat..."
 sudo python3 - "$SYS_PREFIX/lib/firmware" "$VENDOR_PREFIX/firmware" <<'PY'
-import os, shutil, sys
+import os, sys
 
 keep_files = {
     "goodix_9271_cfg.bin",
@@ -704,7 +670,7 @@ for fw_base in sys.argv[1:]:
         for fn in files:
             full = os.path.join(root, fn)
             rel = os.path.relpath(full, fw_base).replace(os.sep, "/")
-            if rel in keep_files or fn.startswith("fw_sst_0f28") or "8723bs" in fn:
+            if rel in keep_files or fn.startswith("fw_sst_0f28") or "8723bs" in fn or "8723bu" in fn:
                 kept.append(rel)
                 continue
             try:
@@ -723,8 +689,40 @@ for fw_base in sys.argv[1:]:
     print(f"Firmware trim {fw_base}: freed {removed_bytes // (1024*1024)} MiB, kept {sorted(set(kept))}")
 PY
 
+# Guarantee uncompressed rtlwifi/rtl8723bs_nic.bin & intel/fw_sst_0f28.bin (auto-decompress or fetch if absent)
+for fw_base in "$SYS_PREFIX/lib/firmware" "$VENDOR_PREFIX/firmware"; do
+  if sudo test -e "$fw_base/rtlwifi/rtl8723bs_nic.bin.zst" && ! sudo test -s "$fw_base/rtlwifi/rtl8723bs_nic.bin"; then
+    sudo zstd -dc "$fw_base/rtlwifi/rtl8723bs_nic.bin.zst" | sudo tee "$fw_base/rtlwifi/rtl8723bs_nic.bin" >/dev/null
+    sudo chmod 0644 "$fw_base/rtlwifi/rtl8723bs_nic.bin"
+  fi
+done
+if ! sudo test -s "$SYS_PREFIX/lib/firmware/rtlwifi/rtl8723bs_nic.bin"; then
+  sudo mkdir -p "$SYS_PREFIX/lib/firmware/rtlwifi"
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
+    "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/rtlwifi/rtl8723bu_nic.bin" \
+    -o "$WORK_DIR/rtl8723bs_nic.bin"
+  sudo cp "$WORK_DIR/rtl8723bs_nic.bin" "$SYS_PREFIX/lib/firmware/rtlwifi/rtl8723bs_nic.bin"
+  sudo chmod 0644 "$SYS_PREFIX/lib/firmware/rtlwifi/rtl8723bs_nic.bin"
+  rm -f "$WORK_DIR/rtl8723bs_nic.bin"
+fi
+if ! sudo test -s "$SYS_PREFIX/lib/firmware/intel/fw_sst_0f28.bin"; then
+  sudo mkdir -p "$SYS_PREFIX/lib/firmware/intel"
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
+    "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/main/intel/fw_sst_0f28.bin" \
+    -o "$WORK_DIR/fw_sst_0f28.bin"
+  sudo cp "$WORK_DIR/fw_sst_0f28.bin" "$SYS_PREFIX/lib/firmware/intel/fw_sst_0f28.bin"
+  sudo chmod 0644 "$SYS_PREFIX/lib/firmware/intel/fw_sst_0f28.bin"
+  rm -f "$WORK_DIR/fw_sst_0f28.bin"
+fi
+sudo test -s "$SYS_PREFIX/lib/firmware/rtlwifi/rtl8723bs_nic.bin" || { echo "FATAL: rtlwifi/rtl8723bs_nic.bin missing!" >&2; exit 1; }
+sudo test -s "$SYS_PREFIX/lib/firmware/intel/fw_sst_0f28.bin" || { echo "FATAL: intel/fw_sst_0f28.bin missing!" >&2; exit 1; }
+sudo test -s "$SYS_PREFIX/lib/firmware/shisp_2400b0_v21.bin" || { echo "FATAL: shisp_2400b0_v21.bin missing!" >&2; exit 1; }
+sudo test -s "$SYS_PREFIX/lib/firmware/rtl_bt/rtl8723bs_fw.bin" || { echo "FATAL: rtl_bt/rtl8723bs_fw.bin missing!" >&2; exit 1; }
+sudo test -s "$SYS_PREFIX/lib/firmware/goodix_9271_cfg.bin" || { echo "FATAL: goodix_9271_cfg.bin missing!" >&2; exit 1; }
+
 # 2) Remove unused graphics stacks (SwiftShader, ANGLE, Vulkan, non-Bay-Trail DRI drivers)
-for lib_base in "$VENDOR_PREFIX/lib" "$VENDOR_PREFIX/lib64" "$SYS_PREFIX/lib" "$SYS_PREFIX/lib64"; do
+# KEEP Intel Bay Trail Gen7 drivers: i965_dri.so, i965_drv_video.so, and crocus_dri.so (plus gallium_dri.so if crocus exists!)
+for lib_base in "$VENDOR_PREFIX/lib" "$SYS_PREFIX/lib"; do
   [ -d "$lib_base" ] || continue
   sudo rm -f \
     "$lib_base/egl/libEGL_swiftshader.so" \
@@ -757,9 +755,12 @@ for lib_base in "$VENDOR_PREFIX/lib" "$VENDOR_PREFIX/lib64" "$SYS_PREFIX/lib" "$
     "$lib_base/dri/virtio_gpu_dri.so" \
     "$lib_base/dri/vmwgfx_dri.so" \
     "$lib_base/dri/i915_dri.so"
+  # Only remove gallium_dri.so (20 MiB) when classic i965_dri.so is present and crocus_dri.so is absent
+  if sudo test -f "$lib_base/dri/i965_dri.so" && ! sudo test -e "$lib_base/dri/crocus_dri.so"; then
+    sudo rm -f "$lib_base/dri/gallium_dri.so"
+  fi
 done
-sudo rm -f "$SYS_PREFIX/lib/libartd.so" "$SYS_PREFIX/lib/libartd-compiler.so" \
-           "$SYS_PREFIX/lib64/libartd.so" "$SYS_PREFIX/lib64/libartd-compiler.so"
+sudo rm -f "$SYS_PREFIX/lib/libartd.so" "$SYS_PREFIX/lib/libartd-compiler.so"
 
 # 3) Remove PC/desktop/Surface/debug tools not needed on TR10RS1 tablet
 for bin_dir in "$SYS_PREFIX/bin" "$SYS_PREFIX/xbin" "$VENDOR_PREFIX/bin"; do
@@ -839,8 +840,6 @@ sudo mkdir -p "$ROOTFS/factory" "$ROOTFS/config" "$ROOTFS/logs" "$ROOTFS/data" \
               "$PRODUCT_PREFIX/etc/res/images/charger" "$PRODUCT_PREFIX/etc/res/values/charger" \
               "$VENDOR_PREFIX/etc/vintf/manifest"
 
-# Ensure device.prop bind-mount target exists inside SquashFS; NEVER leave a 0-byte XML in /vendor/etc/vintf/manifest/
-# (an empty android.hardware.boot@1.2.xml causes libvintf parse error -22 and NULL VINTF MANIFEST!)
 sudo touch "$VENDOR_PREFIX/etc/device.prop"
 sudo chmod 0644 "$VENDOR_PREFIX/etc/device.prop"
 sudo rm -f "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.boot@1.2.xml"
@@ -855,12 +854,12 @@ done
 sudo cp "$ROOT_DIR/system_mods/fstab.TR10RS1_1" "$ROOTFS/fstab.TR10RS1_1"
 sudo cp "$ROOT_DIR/system_mods/fstab.TR10RS1_1" "$VENDOR_PREFIX/etc/fstab.TR10RS1_1"
 sudo chmod 0640 "$ROOTFS/fstab.TR10RS1_1" "$VENDOR_PREFIX/etc/fstab.TR10RS1_1"
-# Remove duplicate /fstab.bliss_x86_64 so init.fstab.sh ("ls /fstab.*") sees only /fstab.TR10RS1_1
-sudo rm -f "$ROOTFS/fstab.bliss_x86_64"
+sudo rm -f "$ROOTFS/fstab.bliss_x86_64" "$ROOTFS/fstab.android_x86" "$ROOTFS/fstab.x86" "$ROOTFS/fstab.x86_64"
 
-# Patch /system/etc/init/hw/init.usb.configfs.rc for FunctionFS MTP/PTP (ffs.mtp) + TR10RS1 Windows VID/PIDs
-if sudo test -f "$SYS_PREFIX/etc/init/hw/init.usb.configfs.rc"; then
-  sudo python3 - "$SYS_PREFIX/etc/init/hw/init.usb.configfs.rc" <<'PY'
+# Patch init.usb.configfs.rc (at / or /system/etc/init/hw/) for FunctionFS MTP/PTP + TR10RS1 Windows VID/PIDs
+for usb_rc in "$ROOTFS/init.usb.configfs.rc" "$SYS_PREFIX/etc/init/hw/init.usb.configfs.rc"; do
+  if sudo test -f "$usb_rc" && ! sudo test -L "$usb_rc"; then
+    sudo python3 - "$usb_rc" <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p, "r", encoding="utf-8").read()
@@ -887,11 +886,11 @@ for anchor, pid in pid_map:
 open(p, "w", encoding="utf-8", newline="\n").write(s)
 print(f"Patched {p} for FunctionFS MTP/PTP + TR10RS1 0x8087 VID/PIDs")
 PY
-  sudo chmod 0644 "$SYS_PREFIX/etc/init/hw/init.usb.configfs.rc"
-fi
+    sudo chmod 0644 "$usb_rc"
+  fi
+done
 
 sudo cp "$ROOT_DIR/system_mods/init.tr10rs1_a11.rc" "$ROOTFS/init.tr10rs1_a11.rc"
-# Auto-match watchdogd & charger binary paths in Android 11 SAR (/system/bin/* vs /sbin/* or /charger)
 if ! sudo test -e "$ROOTFS/system/bin/watchdogd" && sudo test -e "$ROOTFS/sbin/watchdogd"; then
   sudo sed -i 's|/system/bin/watchdogd|/sbin/watchdogd|g' "$ROOTFS/init.tr10rs1_a11.rc"
 fi
@@ -903,9 +902,9 @@ sudo chmod 0750 "$ROOTFS/init.tr10rs1_a11.rc"
 sudo cp "$ROOT_DIR/system_mods/tr10rs1_postboot.sh" "$SYS_PREFIX/bin/tr10rs1_postboot.sh"
 sudo chmod 0755 "$SYS_PREFIX/bin/tr10rs1_postboot.sh"
 
-# Link /init.TR10RS1_1.rc from Bliss OS base init.*.rc and import /init.tr10rs1_a11.rc
+# Link /init.TR10RS1_1.rc from Android-x86 11 base init.*.rc and import /init.tr10rs1_a11.rc
 BASE_INIT_RC=""
-for cand in "$ROOTFS/init.bliss_x86_64.rc" "$ROOTFS/init.x86_64.rc" "$ROOTFS/init.x86.rc" "$ROOTFS/init.android_x86.rc" "$VENDOR_PREFIX/etc/init/hw/init.x86.rc"; do
+for cand in "$ROOTFS/init.android_x86.rc" "$ROOTFS/init.x86.rc" "$VENDOR_PREFIX/etc/init/hw/init.x86.rc" "$ROOTFS/init.x86_64.rc"; do
   if sudo test -f "$cand"; then
     BASE_INIT_RC="$cand"
     break
@@ -915,11 +914,7 @@ done
 echo "Using base init RC: $BASE_INIT_RC"
 sudo cp "$BASE_INIT_RC" "$ROOTFS/init.TR10RS1_1.rc"
 
-# Patch root *.rc files:
-# - Strip verbose wpa_supplicant -dd flag
-# - Switch ZRAM comp_algorithm zstd -> lz4 (faster on Bay Trail Atom Z3735F)
-# - Disable powerbtnd, thermal-daemon, rtk_hciattach
-# - Fix mtp.gs0/ptp.gs1 broken os_desc writes in init.configfs_x86.rc
+# Patch root *.rc files (strip verbose wpa_supplicant -dd, force lz4 ZRAM, disable thermal-daemon)
 sudo python3 - "$ROOTFS" "$VENDOR_PREFIX" <<'PY'
 import glob, os, sys
 
@@ -951,7 +946,7 @@ if ! sudo grep -q "init.tr10rs1_a11.rc" "$ROOTFS/init.TR10RS1_1.rc"; then
 fi
 sudo chmod 0750 "$ROOTFS/init.TR10RS1_1.rc"
 
-for uev in "$ROOTFS/ueventd.bliss_x86_64.rc" "$ROOTFS/ueventd.x86_64.rc" "$ROOTFS/ueventd.x86.rc" "$ROOTFS/ueventd.android_x86.rc" "$VENDOR_PREFIX/ueventd.rc"; do
+for uev in "$ROOTFS/ueventd.android_x86.rc" "$ROOTFS/ueventd.x86.rc" "$VENDOR_PREFIX/ueventd.rc" "$ROOTFS/ueventd.x86_64.rc"; do
   if sudo test -f "$uev" && ! sudo test -f "$ROOTFS/ueventd.TR10RS1_1.rc"; then
     sudo cp "$uev" "$ROOTFS/ueventd.TR10RS1_1.rc"
     sudo chmod 0644 "$ROOTFS/ueventd.TR10RS1_1.rc"
@@ -966,6 +961,7 @@ for dp in "$ROOTFS/default.prop" "$ROOTFS/prop.default" "$SYS_PREFIX/etc/prop.de
 import sys
 p = sys.argv[1]
 overrides = {
+    "ro.zygote": "zygote32",
     "ro.secure": "0",
     "ro.adb.secure": "0",
     "ro.debuggable": "1",
@@ -991,35 +987,39 @@ for k, v in overrides.items():
         out.append(f"{k}={v}")
 with open(p, "w", encoding="utf-8", newline="\n") as f:
     f.write("\n".join(out) + "\n")
-print(f"Patched early-boot ADB props in {p}")
+print(f"Patched early-boot ADB & zygote32 props in {p}")
 PY
     sudo chmod 0644 "$dp"
   fi
 done
 
-echo "=== Top 20 largest directories in Android 11 rootfs before SquashFS ==="
+echo "=== Top 20 largest directories in Android 11 32-bit rootfs before SquashFS ==="
 sudo du -h -d 3 "$ROOTFS" 2>/dev/null | sort -hr | head -n 25 || true
 
-echo "=== Verify core Android 11 packages & Recents provider (fail fast if anything critical missing) ==="
-for req_dir in \
-  "$SYSEXT_PREFIX/priv-app/SystemUI" \
-  "$SYSEXT_PREFIX/priv-app/Settings" \
-  "$SYS_PREFIX/priv-app/HideCutout" \
-  "$SYS_PREFIX/priv-app/StatusBarStock" \
-  "$PRODUCT_PREFIX/app/webview" \
-  "$SYS_PREFIX/priv-app/InProcessNetworkStack" \
-  "$SYS_PREFIX/priv-app/PackageInstaller" \
-  "$SYS_PREFIX/app/Launcher3Go" \
-  "$SYS_PREFIX/priv-app/GmsCore" \
-  "$SYS_PREFIX/priv-app/Phonesky"; do
-  sudo test -d "$req_dir" || { echo "FATAL: Mandatory core Android package missing: $req_dir" >&2; exit 1; }
+echo "=== Verify core Android 11 32-bit packages & ABI (fail fast if anything critical missing) ==="
+has_pkg_dir() {
+  local name="$1"
+  for pfx in "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX"; do
+    if sudo test -d "$pfx/priv-app/$name" || sudo test -d "$pfx/app/$name"; then
+      echo "  [OK] $name -> $pfx"
+      return 0
+    fi
+  done
+  return 1
+}
+for req_pkg in SystemUI Settings PackageInstaller Launcher3Go webview; do
+  has_pkg_dir "$req_pkg" || { echo "FATAL: Mandatory core Android package missing: $req_pkg" >&2; exit 1; }
 done
+if ! has_pkg_dir InProcessNetworkStack && ! has_pkg_dir NetworkStack; then
+  echo "FATAL: Neither InProcessNetworkStack nor NetworkStack found!" >&2
+  exit 1
+fi
+sudo grep -q '^ro\.product\.cpu\.abi=x86$' "$SYS_PREFIX/build.prop" || { echo "FATAL: ro.product.cpu.abi is not x86!" >&2; exit 1; }
+sudo test -s "$SYS_PREFIX/lib/libhoudini.so" && sudo test -x "$SYS_PREFIX/bin/houdini" || { echo "FATAL: Houdini 11 32-bit missing!" >&2; exit 1; }
 sudo find "$ROOTFS" -maxdepth 4 -iname "*Launcher*" 2>/dev/null || true
 
 echo "[6/7] Packing fast LZ4-HC (128 KiB blocks) system.sfs into 1920 MiB ext4 system partition (< 2.0 GiB mmcblk0p15)..."
 sudo sync
-# LZ4-HC -b 131072 decompresses ~6x faster than ZSTD on Atom Z3735F (eliminates UI random-read stalls).
-# Automatically falls back to ZSTD (-12, 128 KiB blocks) only if LZ4-HC ever exceeds 1800 MiB.
 sudo mksquashfs "$ROOTFS" "$WORK_DIR/sys_stage/system.sfs" \
   -comp lz4 -Xhc -b 131072 -no-exports -xattrs -noappend >/dev/null
 SFS_BYTES=$(stat -c%s "$WORK_DIR/sys_stage/system.sfs")
@@ -1053,11 +1053,11 @@ sudo chmod 0644 "$WORK_DIR/system_clean.raw"
 sudo e2fsck -fy "$WORK_DIR/system_clean.raw" || true
 rm -rf "$WORK_DIR/sys_stage"
 
-echo "[7/7] Converting system.img to droidboot-compatible Sparse v1.0 + patching Bliss OS 14 initrd.img + boot.img..."
+echo "[7/7] Converting system.img to droidboot-compatible Sparse v1.0 + patching Android-x86 11 initrd.img + boot.img..."
 python3 "$ROOT_DIR/scripts/raw2simg_droidboot.py" "$WORK_DIR/system_clean.raw" "$RELEASE_DIR/system.img"
 rm -f "$WORK_DIR/system_clean.raw"
 
-# Unpack Bliss OS 14 initrd.img (auto-detect gzip/zstd/xz/lz4 compression), patch dynamic TR10RS1 eMMC p15/p16 + silent boot
+# Unpack Android-x86 11 initrd.img (auto-detect gzip/zstd/xz compression), patch dynamic TR10RS1 eMMC p15/p16 + silent boot
 rm -rf "$WORK_DIR/initrd_mod"
 mkdir -p "$WORK_DIR/initrd_mod"
 pushd "$WORK_DIR/initrd_mod" >/dev/null
@@ -1077,7 +1077,7 @@ import re
 p = "init"
 s = open(p, "r", encoding="utf-8").read()
 needle = "for device in ${ROOT:-"
-assert needle in s, "Bliss OS 14 initrd /init ROOT loop needle not found"
+assert needle in s, "Android-x86 11 initrd /init ROOT loop needle not found"
 inject = (
     "# TR10RS1: auto-detect internal eMMC p15 (system) and p16 (data) regardless of mmcblk index\n"
     "for _p15 in /dev/mmcblk0p15 /dev/mmcblk1p15 /dev/mmcblk2p15 /dev/mmcblk3p15; do\n"
@@ -1092,17 +1092,13 @@ inject = (
 )
 s = s.replace(needle, inject, 1)
 
-# Silence boot console spam (Detecting Android-x86, ASCII art, Virtual A/B warning)
+# Silence boot console spam (Detecting Android-x86, found at, dots)
 s = re.sub(r'echo[^\n]*Detecting Android-x86[^\n]*', ': # silenced Detecting Android-x86', s)
-s = re.sub(r'echo[^\n]*If it took too long[^\n]*', ': # silenced hint', s)
 s = re.sub(r'echo[^\n]*[Ff]ound at [^\n]*', ': # silenced found at', s)
 s = s.replace('echo -n .', ': # silenced dot')
-s = re.sub(r'^\ttext_art$', '\t: # silenced text_art', s, flags=re.M)
-s = re.sub(r'cat << "EOF"\n# WARNING: The system is not prepared with Virtual A/B.*?EOF', ': # silenced VAB warning', s, flags=re.S)
 open(p, "w", encoding="utf-8", newline="\n").write(s)
-print("Patched Bliss OS 14 initrd /init for dynamic TR10RS1 eMMC p15/p16 detection + silent boot")
+print("Patched Android-x86 11 initrd /init for dynamic TR10RS1 eMMC p15/p16 detection + silent boot")
 PY
-# Remove AMD microcode not used on Intel Bay Trail TR10RS1
 sudo rm -f kernel/x86/microcode/AuthenticAMD.bin
 sudo sh -c 'find . | sort | cpio -o -H newc | gzip -9 > ../initrd_patched.img'
 popd >/dev/null

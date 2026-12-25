@@ -1,9 +1,9 @@
 #!/system/bin/sh
-# Post-boot setup para Canaima TR10RS1 (Android 11 Go + Kernel 6.6 LTS)
+# Post-boot setup para Canaima TR10RS1 (Android 11 Go 32-bit + Kernel 6.6 LTS)
 # 1) Enlaza USB ConfigFS (dwc3.0.auto) y mantiene ADB USB + Wi-Fi (5555) activo
 # 2) Carga módulos de cámara AtomISP2400 + sensores OV2680 / GC0310
 # 3) Aplica optimizaciones Go 1 GB RAM (WebView single-process, ActivityManager, Doze, animaciones, permisos)
-# 4) Verifica registro de Intel Houdini 11 (ARMv7 + ARM64) en binfmt_misc y desactiva Wi-Fi power_save
+# 4) Verifica registro de Intel Houdini 11 (ARMv7 32-bit) en binfmt_misc y desactiva Wi-Fi power_save
 # 5) Configura AdGuard DNS sin consumo de RAM y reaplica rutas ALSA bytcr-rt5640 (altavoces + HP + DMIC1)
 
 stop powerbtnd 2>/dev/null || true
@@ -67,7 +67,8 @@ while [ $i -lt 60 ]; do
         # Fijar límite real de procesos cacheados en Android 11 vía DeviceConfig (32 -> 2)
         device_config put activity_manager max_cached_processes 2 >/dev/null 2>&1 || true
         device_config put activity_manager bg_auto_restrict_min_pss_kb 32768 >/dev/null 2>&1 || true
-        # Desactivar WebView multiprocess real (detiene webview_zygote y ahorra ~15-20 MB PSS)
+        # Activar Google WebView x86 (122) y desactivar WebView multiprocess (detiene webview_zygote y ahorra ~15-20 MB PSS)
+        cmd webviewupdate set-webview-implementation com.google.android.webview >/dev/null 2>&1 || true
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
         # Fijar Rootless Launcher3 Go como lanzador Home oficial vía RoleManager Android 11 (sin selector al inicio)
         # manteniendo com.android.launcher3 habilitado para el botón cuadrado (Recents / TouchInteractionService)

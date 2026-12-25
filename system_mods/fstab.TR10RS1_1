@@ -1,6 +1,6 @@
 # Android 11 Go fstab para Canaima TR10RS1 (Kernel 6.6 LTS + ZRAM LZ4 768 MiB)
 # En kernel 6.6 Bay Trail, la eMMC interna (80860F14:00) aparece como mmcblk0/1/2 según orden de probe.
-# /system (p15 con system.sfs) y /data (p16) los monta el initrd de Bliss OS 14 (ROOT= / DATA= en cmdline).
+# /system (p15 con system.sfs) y /data (p16) los monta el initrd de Android-x86 11 (ROOT= / DATA= en cmdline).
 # NO montar p12 en /config: Android 11 usa /config como configfs (USB ADB/MTP).
 none			/cache		tmpfs	nosuid,nodev,noatime,size=64m	defaults
 
