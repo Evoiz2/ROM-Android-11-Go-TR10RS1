@@ -33,7 +33,13 @@ jobs:
       - name: Install ROM & Kernel build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev zlib1g-dev openjdk-17-jre-headless acpica-tools cpio lzop xz-utils zstd build-essential gcc-10-multilib clang lld llvm p7zip-full squashfs-tools e2fsprogs mkbootimg zip unzip curl python3 ccache
+          sudo apt-get install -y aria2 bc bison flex libssl-dev libelf-dev zlib1g-dev openjdk-17-jre-headless acpica-tools cpio lzop xz-utils zstd build-essential gcc-10-multilib clang lld llvm p7zip-full squashfs-tools e2fsprogs mkbootimg zip unzip curl python3 ccache
+
+      - name: Cache Android-x86 11 32-bit base ISO
+        uses: actions/cache@v4
+        with:
+          path: work/downloads/android11-x86-userdebug.iso
+          key: iso-androidx86-11-x86-userdebug-v1
 
       - name: Restore ccache for kernel build
         if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.kernel_artifact_run_id != '') }}

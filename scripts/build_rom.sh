@@ -43,7 +43,13 @@ echo "[2/7] Downloading Android-x86 11 (r-x86 32-bit), Houdini 11, Google WebVie
 DL_DIR="${DL_DIR:-$ROOT_DIR/work/downloads}"
 mkdir -p "$DL_DIR"
 if [ ! -s "$DL_DIR/android11-x86-userdebug.iso" ]; then
-  curl -fL --retry 5 --retry-delay 5 --retry-all-errors -A "Mozilla/5.0" -o "$DL_DIR/android11-x86-userdebug.iso" "$ISO_URL"
+  if command -v aria2c >/dev/null 2>&1; then
+    aria2c -x 16 -s 16 -k 1M --file-allocation=none --max-tries=5 --retry-wait=5 \
+      -U "Mozilla/5.0" -d "$DL_DIR" -o "android11-x86-userdebug.iso" "$ISO_URL" \
+      || curl -fL --retry 5 --retry-delay 5 --retry-all-errors -A "Mozilla/5.0" -o "$DL_DIR/android11-x86-userdebug.iso" "$ISO_URL"
+  else
+    curl -fL --retry 5 --retry-delay 5 --retry-all-errors -A "Mozilla/5.0" -o "$DL_DIR/android11-x86-userdebug.iso" "$ISO_URL"
+  fi
 fi
 if [ ! -s "$DL_DIR/houdini11.zip" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/houdini11.zip" "$HOUDINI11_URL"
@@ -96,8 +102,8 @@ ROOTFS_MODE="dir"
 if [ -s "$WORK_DIR/iso/system.sfs" ]; then
   echo "Unpacking system.sfs..."
   sudo unsquashfs -d "$WORK_DIR/sfs" "$WORK_DIR/iso/system.sfs" >/dev/null
-  if [ -s "$WORK_DIR/sfs/system.img" ]; then
-    mv "$WORK_DIR/sfs/system.img" "$WORK_DIR/system_raw.img"
+  if sudo test -s "$WORK_DIR/sfs/system.img"; then
+    sudo mv "$WORK_DIR/sfs/system.img" "$WORK_DIR/system_raw.img"
     sudo rm -rf "$WORK_DIR/sfs"
     ROOTFS_MODE="ext4"
   else
@@ -112,13 +118,14 @@ else
   ls -la "$WORK_DIR/iso" >&2
   exit 1
 fi
-rm -f "$WORK_DIR/iso/system.sfs" "$WORK_DIR/iso/system.efs" "$DL_DIR/android11-x86-userdebug.iso"
+rm -f "$WORK_DIR/iso/system.sfs" "$WORK_DIR/iso/system.efs"
 
 if [ "$ROOTFS_MODE" = "ext4" ]; then
   # Expand ext4 loop image by +512 MiB so injecting Houdini 11 + WebView 122 + apps + firmware never hits ENOSPC
-  e2fsck -fy "$WORK_DIR/system_raw.img" || true
-  truncate -s +512M "$WORK_DIR/system_raw.img"
-  resize2fs "$WORK_DIR/system_raw.img"
+  sudo chmod 0666 "$WORK_DIR/system_raw.img"
+  sudo e2fsck -fy "$WORK_DIR/system_raw.img" || true
+  sudo truncate -s +512M "$WORK_DIR/system_raw.img"
+  sudo resize2fs "$WORK_DIR/system_raw.img"
   sudo mount -o loop,rw "$WORK_DIR/system_raw.img" "$WORK_DIR/mnt_sys"
   ROOTFS="$WORK_DIR/mnt_sys"
 fi
@@ -1084,7 +1091,7 @@ echo "Verified system.sfs size: $((SFS_BYTES / 1024 / 1024)) MiB (fits comfortab
 
 if [ "$ROOTFS_MODE" = "ext4" ]; then
   sudo umount "$WORK_DIR/mnt_sys"
-  rm -f "$WORK_DIR/system_raw.img"
+  sudo rm -f "$WORK_DIR/system_raw.img"
 else
   sudo rm -rf "$WORK_DIR/sfs"
 fi
