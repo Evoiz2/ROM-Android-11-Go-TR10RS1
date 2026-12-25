@@ -182,14 +182,15 @@ fi
 sudo rm -rf "$SYS_PREFIX/app/"QSTile* "$SYS_PREFIX/app/"QStile* \
             "$SYS_PREFIX/app/"*Panel "$PRODUCT_PREFIX/app/"QSTile* "$PRODUCT_PREFIX/app/"QStile*
 
-# Guaranteed removal by AndroidManifest package name across all partitions
-# Note: keep com.android.launcher3 (Launcher3QuickStepGo) strictly as Android 11 Recents provider
+# Guaranteed removal by EXACT AndroidManifest <manifest package="..."> attribute across all partitions.
+# Uses binary AXML parsing (zero substring false positives like "com.android.se" matching "com.android.settings"!).
+# Note: keep com.android.launcher3 (Launcher3QuickStepGo/Launcher3QuickStep) strictly as Android 11 Recents provider
 # so the Square multitasking button works while Rootless Launcher3 Go stays the default Home launcher!
 sudo python3 - "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX" <<'PY'
-import glob, os, shutil, sys, zipfile
+import glob, os, shutil, struct, sys, zipfile
 
 prefixes = [p for p in sys.argv[1:] if os.path.isdir(p)]
-ban_pkgs = [
+ban_pkgs = {
     "jackpal.androidterm",
     "com.android.terminal",
     "com.android.development",
@@ -198,6 +199,7 @@ ban_pkgs = [
     "org.lineageos.jelly",
     "net.sourceforge.opencamera",
     "com.farmerbb.taskbar",
+    "com.farmerbb.taskbar.support",
     "cu.axel.smartdock",
     "com.boringdroid.systemui",
     "com.boringdroid.settings",
@@ -218,6 +220,8 @@ ban_pkgs = [
     "org.exthmui.softap",
     "org.exthmui.game",
     "com.asus.stitchimage",
+    "com.asus.stitchimage.service",
+    "com.asus.stitchimage.overlay",
     "org.fitchfamily.android.gsmlocation",
     "com.reecedunn.espeak",
     "com.android.talkback",
@@ -235,9 +239,88 @@ ban_pkgs = [
     "app.lawnchair",
     "org.lineageos.trebuchet",
     "org.fdroid.fdroid",
+    "org.fdroid.fdroid.privileged",
     "com.aurora.adroid",
-]
-ban_needles = [(p, p.encode("utf-8"), p.encode("utf-16le")) for p in ban_pkgs]
+    "com.android.bookmarkprovider",
+}
+
+protected_pkgs = {
+    "com.android.systemui",
+    "com.android.settings",
+    "com.android.webview",
+    "com.android.networkstack.inprocess",
+    "com.android.networkstack.permissionconfig",
+    "com.android.packageinstaller",
+    "com.android.documentsui",
+    "com.android.launcher3",
+    "amirz.rootless.nexuslauncher",
+    "com.google.android.gms",
+    "com.android.vending",
+    "com.google.android.gsf",
+}
+
+def get_apk_package(apk_path):
+    try:
+        with zipfile.ZipFile(apk_path) as z:
+            if "AndroidManifest.xml" not in z.namelist():
+                return None
+            data = z.read("AndroidManifest.xml")
+    except Exception:
+        return None
+    if len(data) < 8 or struct.unpack_from("<H", data, 0)[0] != 0x0003:
+        return None
+    pos = 8
+    strings = []
+    while pos + 8 <= len(data):
+        ctype, hdr_sz, csz = struct.unpack_from("<HHI", data, pos)
+        if csz < 8 or pos + csz > len(data):
+            break
+        if ctype == 0x0001:
+            scount, _, flags, str_start, _ = struct.unpack_from("<5I", data, pos + 8)
+            is_utf8 = bool(flags & (1 << 8))
+            offsets_base = pos + hdr_sz
+            strings_base = pos + str_start
+            for i in range(scount):
+                rel = struct.unpack_from("<I", data, offsets_base + i * 4)[0]
+                sp = strings_base + rel
+                if is_utf8:
+                    b = data[sp]
+                    sp += 2 if (b & 0x80) else 1
+                    b = data[sp]
+                    if b & 0x80:
+                        slen = ((b & 0x7F) << 8) | data[sp + 1]
+                        sp += 2
+                    else:
+                        slen = b
+                        sp += 1
+                    strings.append(data[sp : sp + slen].decode("utf-8", "replace"))
+                else:
+                    u = struct.unpack_from("<H", data, sp)[0]
+                    if u & 0x8000:
+                        ulen = ((u & 0x7FFF) << 16) | struct.unpack_from("<H", data, sp + 2)[0]
+                        sp += 4
+                    else:
+                        ulen = u
+                        sp += 2
+                    strings.append(data[sp : sp + ulen * 2].decode("utf-16le", "replace"))
+        elif ctype == 0x0102:
+            name_idx = struct.unpack_from("<I", data, pos + 20)[0]
+            elem_name = strings[name_idx] if name_idx < len(strings) else ""
+            if elem_name == "manifest":
+                attr_start, attr_size, attr_count = struct.unpack_from("<HHH", data, pos + 24)
+                abase = pos + 16 + attr_start
+                for i in range(attr_count):
+                    ap = abase + i * attr_size
+                    _, aname_idx, araw_idx, _, adata = struct.unpack_from("<5I", data, ap)
+                    aname = strings[aname_idx] if aname_idx < len(strings) else ""
+                    if aname == "package":
+                        if araw_idx < len(strings):
+                            return strings[araw_idx]
+                        if adata < len(strings):
+                            return strings[adata]
+                return None
+        pos += csz
+    return None
 
 for pfx in prefixes:
     for base in ("app", "priv-app"):
@@ -247,25 +330,16 @@ for pfx in prefixes:
         for entry in sorted(os.listdir(root)):
             full = os.path.join(root, entry)
             apks = [full] if full.endswith(".apk") and os.path.isfile(full) else glob.glob(os.path.join(full, "*.apk"))
-            removed = False
             for apk in apks:
-                try:
-                    with zipfile.ZipFile(apk) as z:
-                        if "AndroidManifest.xml" not in z.namelist():
-                            continue
-                        m = z.read("AndroidManifest.xml")
-                except Exception:
+                pkg = get_apk_package(apk)
+                if not pkg or pkg in protected_pkgs:
                     continue
-                for pname, u8, u16 in ban_needles:
-                    if u8 in m or u16 in m:
-                        print(f"Debloat manifest-match: removing {pfx}/{base}/{entry} ({pname})")
-                        if os.path.isdir(full):
-                            shutil.rmtree(full)
-                        else:
-                            os.remove(full)
-                        removed = True
-                        break
-                if removed:
+                if pkg in ban_pkgs:
+                    print(f"Debloat exact-pkg: removing {pfx}/{base}/{entry} ({pkg})")
+                    if os.path.isdir(full):
+                        shutil.rmtree(full)
+                    else:
+                        os.remove(full)
                     break
 PY
 
@@ -920,7 +994,18 @@ done
 echo "=== Top 20 largest directories in Android 11 rootfs before SquashFS ==="
 sudo du -h -d 3 "$ROOTFS" 2>/dev/null | sort -hr | head -n 25 || true
 
-echo "=== Verify Recents provider (com.android.launcher3) & pure stock Android apps ==="
+echo "=== Verify core Android 11 packages & Recents provider (fail fast if anything critical missing) ==="
+for req_dir in \
+  "$SYSEXT_PREFIX/priv-app/SystemUI" \
+  "$SYSEXT_PREFIX/priv-app/Settings" \
+  "$PRODUCT_PREFIX/app/webview" \
+  "$SYS_PREFIX/priv-app/InProcessNetworkStack" \
+  "$SYS_PREFIX/priv-app/PackageInstaller" \
+  "$SYS_PREFIX/app/Launcher3Go" \
+  "$SYS_PREFIX/priv-app/GmsCore" \
+  "$SYS_PREFIX/priv-app/Phonesky"; do
+  sudo test -d "$req_dir" || { echo "FATAL: Mandatory core Android package missing: $req_dir" >&2; exit 1; }
+done
 sudo find "$ROOTFS" -maxdepth 4 -iname "*Launcher*" 2>/dev/null || true
 
 echo "[6/7] Packing fast LZ4-HC (128 KiB blocks) system.sfs into 1920 MiB ext4 system partition (< 2.0 GiB mmcblk0p15)..."
