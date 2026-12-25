@@ -15,6 +15,7 @@ GoogleOneTimeInitializer
 GooglePartnerSetup
 SetupWizard
 Provision
+SettingsIntelligence
 Velvet
 
 # --- Telefonía / Módem / SMS / CellBroadcast (tablet solo Wi-Fi) ---

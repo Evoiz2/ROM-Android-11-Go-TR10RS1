@@ -64,6 +64,9 @@ while [ $i -lt 60 ]; do
         fi
         # Desactivar USAP pool (elimina 18 procesos usap64/usap32 ociosos = ~45-60 MB RAM real)
         device_config put runtime_native usap_pool_enabled false >/dev/null 2>&1 || true
+        # Fijar límite real de procesos cacheados en Android 11 vía DeviceConfig (32 -> 2)
+        device_config put activity_manager max_cached_processes 2 >/dev/null 2>&1 || true
+        device_config put activity_manager bg_auto_restrict_min_pss_kb 32768 >/dev/null 2>&1 || true
         # Desactivar WebView multiprocess real (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
         # Fijar Rootless Launcher3 Go como lanzador Home por defecto (sin deshabilitar BlissLauncher para que OverviewComponentObserver / botón cuadrado Recents funcione sin crashes)

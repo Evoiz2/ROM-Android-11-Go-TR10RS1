@@ -136,3 +136,18 @@ on property:init.svc.thermal-daemon=running
 
 on property:init.svc.rtk_hciattach=running
     stop rtk_hciattach
+
+on property:init.svc.ril-daemon=running
+    stop ril-daemon
+
+on property:init.svc.traced=running
+    stop traced
+
+on property:init.svc.traced_probes=running
+    stop traced_probes
+
+on property:init.svc.incidentd=running
+    stop incidentd
+
+on property:init.svc.mdnsd=running
+    stop mdnsd

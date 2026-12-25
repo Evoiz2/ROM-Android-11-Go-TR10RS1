@@ -233,6 +233,7 @@ ban_pkgs = {
     "com.android.cellbroadcastservice",
     "com.android.cellbroadcastreceiver",
     "com.android.dynsystem",
+    "com.android.settings.intelligence",
     "com.android.systemui.plugin.globalactions.wallet",
     "org.lineageos.customization",
     "com.custom.fonts",
@@ -562,12 +563,13 @@ for so_path in cands:
         print(f"Note: {so_path} had {cnt} matches for legacy start_threshold=1024 struct (leaving untouched)")
 PY
 
-# Remove daemons for nonexistent TR10RS1 hardware (powerbtnd, RIL, GPS/GNSS, CAS, thermalservice, thermal-daemon, rtk_hciattach)
+# Remove daemons for nonexistent TR10RS1 hardware & background telemetry/profiling
 # CRITICAL: also remove matching VINTF manifest fragments (thermal@*.xml, cas@*.xml) so SystemServer never blocks waiting on them!
 sudo rm -f \
   "$SYS_PREFIX/bin/powerbtnd" "$VENDOR_PREFIX/bin/powerbtnd" \
   "$SYS_PREFIX/etc/init/powerbtnd.rc" "$VENDOR_PREFIX/etc/init/powerbtnd.rc" \
-  "$VENDOR_PREFIX/etc/init/rild.rc" \
+  "$VENDOR_PREFIX/etc/init/rild.rc" "$VENDOR_PREFIX/etc/init/rild.legacy.rc" \
+  "$SYS_PREFIX/etc/init/incidentd.rc" "$SYS_PREFIX/etc/init/mdnsd.rc" "$SYS_PREFIX/etc/init/traced_perf.rc" \
   "$VENDOR_PREFIX/etc/init/android.hardware.gnss@1.0-service.rc" \
   "$VENDOR_PREFIX/etc/init/android.hardware.cas@"*.rc \
   "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.cas@"*.xml \
