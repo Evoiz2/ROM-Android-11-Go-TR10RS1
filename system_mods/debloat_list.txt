@@ -107,6 +107,7 @@ Fennec
 DuckDuckGo
 Terminal
 Term
+TermOnePlus
 AndroidTerm
 AndroidTerminal
 TerminalEmulator

@@ -197,6 +197,7 @@ prefixes = [p for p in sys.argv[1:] if os.path.isdir(p)]
 ban_pkgs = {
     "jackpal.androidterm",
     "com.android.terminal",
+    "com.termoneplus",
     "com.android.development",
     "org.zeroxlab.util.tscal",
     "com.android.browser",
