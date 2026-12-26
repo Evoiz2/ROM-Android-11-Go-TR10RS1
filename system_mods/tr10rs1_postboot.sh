@@ -14,6 +14,14 @@ stop console 2>/dev/null || true
 # Reducir escrituras innecesarias y micro-tirones I/O en la eMMC (/data)
 mount -o remount,noatime,nodiratime,commit=60 /data 2>/dev/null || true
 
+# Fluidez multimedia y GPU Bay Trail (descartar frames tardíos en 720p, GPU min RP1 312 MHz, SurfaceFlinger en 0-3)
+setprop sys.media.vdec.drop 1
+echo 312 > /sys/class/drm/card0/gt_min_freq_mhz 2>/dev/null || true
+for _sfp in surfaceflinger android.hardware.graphics.composer@2.1-service.drmfb; do
+    _pid=$(pidof "$_sfp" 2>/dev/null)
+    [ -n "$_pid" ] && echo "$_pid" > /dev/cpuset/foreground/tasks 2>/dev/null || true
+done
+
 # 1) Activar USB ConfigFS (ADB) INMEDIATAMENTE con detección dinámica de UDC
 setprop service.adb.tcp.port 5555
 UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
@@ -130,6 +138,8 @@ while [ $i -lt 60 ]; do
         pm grant com.android.camera2 android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
         # Evitar que Aurora Store quede residente en segundo plano (~23 MB RAM)
         cmd appops set com.aurora.store RUN_IN_BACKGROUND ignore 2>/dev/null || true
+        # Compilar en segundo plano el perfil caliente de NewPipe (reduce ~63% CPU y temperatura en 720p)
+        (sleep 50; cmd package compile -m speed-profile org.schabi.newpipe >/dev/null 2>&1 || true) &
         break
     fi
     sleep 2

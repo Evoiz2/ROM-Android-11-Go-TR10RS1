@@ -89,12 +89,15 @@ on boot
     write /sys/devices/system/cpu/cpu3/cpufreq/scaling_max_freq 1833000
     write /sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us 1000
 
-    # Aislamiento cpuset en 4 núcleos Atom Z3735F: UI/top-app en 0-3, fondo confinado a núcleo 0 (evita tirones de animación)
+    # Aislamiento cpuset en 4 núcleos Atom Z3735F: UI/SurfaceFlinger/system-bg en 0-3, fondo confinado a núcleo 0
     write /dev/cpuset/top-app/cpus 0-3
     write /dev/cpuset/foreground/cpus 0-3
-    write /dev/cpuset/system-background/cpus 0-1
+    write /dev/cpuset/system-background/cpus 0-3
     write /dev/cpuset/background/cpus 0
     write /dev/cpuset/restricted/cpus 0
+
+    # Frecuencia base GPU Intel Bay Trail en RP1 (312 MHz en vez de 187 MHz) para evitar micro-tirones
+    write /sys/class/drm/card0/gt_min_freq_mhz 312
 
     # Evitar que power.x86.so apague CPU 1-3 al apagar pantalla (deadlock al despertar en Bay Trail) ni descargue r8723bs
     setprop power.nonboot-cpu-off 0

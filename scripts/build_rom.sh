@@ -710,7 +710,7 @@ service vendor.hwcomposer-2-1 /vendor/bin/hw/android.hardware.graphics.composer@
     group graphics drmrpc
     capabilities SYS_NICE NET_ADMIN
     onrestart restart surfaceflinger
-    writepid /dev/cpuset/system-background/tasks
+    writepid /dev/cpuset/foreground/tasks
 HWC_RC
   sudo chmod 0644 "$VENDOR_PREFIX/etc/init/android.hardware.graphics.composer@2.1-service.rc"
   sudo rm -f "$VENDOR_PREFIX/etc/init/android.hardware.graphics.composer@2.1-service.drmfb.rc"
