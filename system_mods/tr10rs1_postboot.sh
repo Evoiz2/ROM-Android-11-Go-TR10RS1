@@ -72,9 +72,20 @@ while [ $i -lt 60 ]; do
         # Activar Google WebView x86 (122) y desactivar WebView multiprocess (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate set-webview-implementation com.google.android.webview >/dev/null 2>&1 || true
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
-        # Activar Simple Keyboard (FOSS ~4.5 MB PSS en vez de LatinIME ~18.7 MB)
-        ime enable rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1 || true
-        ime set rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1 || true
+        # Activar Simple Keyboard (FOSS ~5 MB bajo demanda en vez de LatinIME ~19 MB residente)
+        # Esperar a que InputMethodManagerService registre el paquete antes de llamar a ime enable/set
+        k=0
+        while [ $k -lt 20 ]; do
+            if ime list -a 2>/dev/null | grep -q "rkr.simplekeyboard.inputmethod"; then
+                ime enable rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1 || true
+                ime set rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1 || true
+                break
+            fi
+            sleep 2
+            k=$((k + 1))
+        done
+        settings put secure enabled_input_methods "rkr.simplekeyboard.inputmethod/.latin.LatinIME" 2>/dev/null || true
+        settings put secure default_input_method "rkr.simplekeyboard.inputmethod/.latin.LatinIME" 2>/dev/null || true
         # Desactivar NotificationAssistant y Autofill (libera android.ext.services ~10.5 MB en reposo)
         settings put secure enabled_notification_assistant "" 2>/dev/null || true
         settings put secure autofill_service null 2>/dev/null || true
