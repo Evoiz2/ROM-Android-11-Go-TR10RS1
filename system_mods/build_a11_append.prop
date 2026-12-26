@@ -115,7 +115,10 @@ ro.iio.accel.order=102
 config.override_forced_orient=true
 
 # --- Suspensión profunda Bay Trail s2idle / S0i3 ---
+# Desactivar apagado de CPU 1-3 en power.x86.so (causaba deadlock/watchdog 50s al despertar en Bay Trail) y evitar rmmod Wi-Fi
 sleep.state=mem
+power.nonboot-cpu-off=0
+wlan.no-unload-driver=1
 
 # --- Cámaras nativas AtomISP2400 (0=trasera OV2680 /dev/video0, 1=frontal GC0310 /dev/video1) ---
 ro.hardware.camera=x86

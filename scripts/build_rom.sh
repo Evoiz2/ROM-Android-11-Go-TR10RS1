@@ -590,6 +590,69 @@ sudo mkdir -p "$SYS_PREFIX/usr/keylayout"
 sudo cp "$ROOT_DIR/system_mods/usr/keylayout/"*.kl "$SYS_PREFIX/usr/keylayout/"
 sudo chmod 0644 "$SYS_PREFIX/usr/keylayout/"*.kl
 
+# Fix Android 11 AOSP vold bug: PrepareDirWithProjectId() unconditionally calls SetQuotaProjectId/SetQuotaInherit
+# (ignoring external_storage.projid.enabled=0), returning -1 (EOPNOTSUPP) on ext4 /data formatted without -O project,
+# which caused ContextImpl.getExternalCacheDir() == null and Gallery2 "Sin almacenamiento" dialog on every app.
+sudo python3 - "$SYS_PREFIX/bin/vold" <<'PY'
+import lzma, os, struct, sys
+
+vold_path = sys.argv[1]
+assert os.path.isfile(vold_path), f"vold missing: {vold_path}"
+data = bytearray(open(vold_path, "rb").read())
+assert data[:4] == b"\x7fELF" and data[4] == 1, "Expected 32-bit x86 ELF vold"
+
+e_shoff, = struct.unpack_from("<I", data, 32)
+e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", data, 46)
+shstr_off = struct.unpack_from("<I", data, e_shoff + e_shstrndx * e_shentsize + 16)[0]
+
+text_vaddr = text_off = dbg_off = dbg_sz = None
+for i in range(e_shnum):
+    off = e_shoff + i * e_shentsize
+    sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size = struct.unpack_from("<6I", data, off)
+    end = data.index(b"\x00", shstr_off + sh_name)
+    name = data[shstr_off + sh_name : end].decode("ascii", "ignore")
+    if name == ".text":
+        text_vaddr, text_off = sh_addr, sh_offset
+    elif name == ".gnu_debugdata":
+        dbg_off, dbg_sz = sh_offset, sh_size
+
+assert text_vaddr is not None and dbg_off is not None, "Missing .text or .gnu_debugdata in vold"
+v2f = text_vaddr - text_off
+dbg = lzma.decompress(bytes(data[dbg_off : dbg_off + dbg_sz]))
+
+de_shoff, = struct.unpack_from("<I", dbg, 32)
+de_shentsize, de_shnum, de_shstrndx = struct.unpack_from("<HHH", dbg, 46)
+dshstr_off = struct.unpack_from("<I", dbg, de_shoff + de_shstrndx * de_shentsize + 16)[0]
+dsecs = {}
+for i in range(de_shnum):
+    off = de_shoff + i * de_shentsize
+    sh_name, sh_type, sh_flags, sh_addr, sh_offset, sh_size = struct.unpack_from("<6I", dbg, off)
+    end = dbg.index(b"\x00", dshstr_off + sh_name)
+    dsecs[dbg[dshstr_off + sh_name : end].decode("ascii", "ignore")] = (sh_offset, sh_size)
+
+sym_off, sym_sz = dsecs[".symtab"]
+str_off, str_sz = dsecs[".strtab"]
+targets = (
+    "_ZN7android4vold15SetQuotaInheritERKNSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEE",
+    "_ZN7android4vold17SetQuotaProjectIdERKNSt3__112basic_stringIcNS1_11char_traitsIcEENS1_9allocatorIcEEEEl",
+)
+patched = 0
+for o in range(sym_off, sym_off + sym_sz, 16):
+    st_name, st_value, st_size, st_info, st_other, st_shndx = struct.unpack_from("<IIIBBH", dbg, o)
+    end = dbg.index(b"\x00", str_off + st_name)
+    sname = dbg[str_off + st_name : end].decode("ascii", "ignore")
+    if sname in targets:
+        foff = st_value - v2f
+        assert data[foff : foff + 3] == b"\x55\x89\xe5", f"Unexpected prologue at {hex(foff)} for {sname}: {data[foff:foff+6].hex()}"
+        data[foff : foff + 3] = b"\x31\xc0\xc3"  # xor eax, eax; ret (return 0 / OK)
+        patched += 1
+        print(f"Patched vold {sname} @ {hex(foff)} -> xor eax,eax; ret")
+
+assert patched == 2, f"Expected 2 vold quota symbols patched, got {patched}"
+open(vold_path, "wb").write(data)
+os.chmod(vold_path, 0o755)
+PY
+
 # Fix Intel Bay Trail SST audio XRUN death-loop (start_threshold 1024 -> 2048) if audio.primary.x86.so matches
 sudo python3 - "$ROOTFS" <<'PY'
 import glob, os, struct, sys
@@ -1229,7 +1292,7 @@ mkbootimg \
   --ramdisk_offset 0x02000000 \
   --tags_offset 0x00000100 \
   --pagesize 2048 \
-  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 preempt=full quiet loglevel=0 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 i915.enable_fbc=1 i915.enable_psr=0 drm.vblankoffdelay=1 GRALLOC=gbm" \
+  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 preempt=full quiet loglevel=0 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 i915.enable_psr=0 drm.vblankoffdelay=1 GRALLOC=gbm" \
   --output "$RELEASE_DIR/boot.img"
 
 BOOT_BYTES=$(stat -c%s "$RELEASE_DIR/boot.img")
