@@ -1120,15 +1120,30 @@ else
   sudo cpio -idmu --no-absolute-filenames < "$WORK_DIR/iso/initrd.img" >/dev/null 2>&1
 fi
 
+sudo mkdir -p dev dev/block
 sudo python3 - <<'PY'
 import re
 
 p = "init"
 s = open(p, "r", encoding="utf-8").read()
+
+# Ensure /dev exists and devtmpfs is mounted BEFORE LOG=/dev/null + exec 2>> $LOG
+# (Android-x86 11 initrd lacks /dev in CPIO and Kernel 6.6 disables CONFIG_UEVENT_HELPER)
+path_anchor = "PATH=/sbin:/bin:/system/bin:/system/xbin; export PATH\n"
+assert path_anchor in s, "Android-x86 11 initrd /init PATH anchor not found"
+early_dev = (
+    path_anchor
+    + "\n# TR10RS1: ensure /dev exists & devtmpfs is mounted before exec 2>> /dev/null\n"
+    + "/bin/busybox mkdir -p /dev /dev/block /proc /sys /mnt /android /sfs /tmp\n"
+    + "/bin/busybox mount -t devtmpfs devtmpfs /dev 2>/dev/null || true\n"
+)
+s = s.replace(path_anchor, early_dev, 1)
+
 needle = "for device in ${ROOT:-"
 assert needle in s, "Android-x86 11 initrd /init ROOT loop needle not found"
 inject = (
     "# TR10RS1: auto-detect internal eMMC p15 (system) and p16 (data) regardless of mmcblk index\n"
+    "mdev -s 2>/dev/null || true\n"
     "for _p15 in /dev/mmcblk0p15 /dev/mmcblk1p15 /dev/mmcblk2p15 /dev/mmcblk3p15; do\n"
     "\tif [ -b \"$_p15\" ]; then\n"
     "\t\tROOT=\"$_p15\"\n"
@@ -1146,7 +1161,7 @@ s = re.sub(r'echo[^\n]*Detecting Android-x86[^\n]*', ': # silenced Detecting And
 s = re.sub(r'echo[^\n]*[Ff]ound at [^\n]*', ': # silenced found at', s)
 s = s.replace('echo -n .', ': # silenced dot')
 open(p, "w", encoding="utf-8", newline="\n").write(s)
-print("Patched Android-x86 11 initrd /init for dynamic TR10RS1 eMMC p15/p16 detection + silent boot")
+print("Patched Android-x86 11 initrd /init for early devtmpfs + dynamic TR10RS1 eMMC p15/p16 detection + silent boot")
 PY
 sudo rm -f kernel/x86/microcode/AuthenticAMD.bin
 sudo sh -c 'find . | sort | cpio -o -H newc | gzip -9 > ../initrd_patched.img'
