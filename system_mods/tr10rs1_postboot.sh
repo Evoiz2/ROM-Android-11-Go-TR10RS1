@@ -52,6 +52,8 @@ while [ $i -lt 60 ]; do
             settings put global activity_manager_constants "max_cached_processes=2,content_provider_retain_time=5000,service_max_inactivity=300000"
             settings put secure location_mode 0
             settings put secure screensaver_enabled 0
+            settings put secure enabled_notification_assistant ""
+            settings put secure autofill_service null
             settings put global wifi_networks_available_notification_on 0
             settings put global wifi_sleep_policy 2
             settings put global device_idle_constants "light_after_inactive_to=120000,light_pre_idle_to=180000,light_idle_to=300000,inactive_to=300000,sensing_to=60000,locating_to=15000,motion_inactive_to=180000,idle_after_inactive_to=300000"
@@ -70,11 +72,19 @@ while [ $i -lt 60 ]; do
         # Activar Google WebView x86 (122) y desactivar WebView multiprocess (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate set-webview-implementation com.google.android.webview >/dev/null 2>&1 || true
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
-        # Fijar Rootless Launcher3 Go como lanzador Home oficial vía RoleManager Android 11 (sin selector al inicio)
-        # manteniendo com.android.launcher3 habilitado para el botón cuadrado (Recents / TouchInteractionService)
-        cmd role add-role-holder --user 0 android.app.role.HOME amirz.rootless.nexuslauncher >/dev/null 2>&1 || true
-        cmd package set-home-activity amirz.rootless.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity >/dev/null 2>&1 || true
-        # Si ResolverActivity (selector de inicio) ya se había abierto antes de asignar el rol, cerrarlo y abrir Home
+        # Activar Simple Keyboard (FOSS ~4.5 MB PSS en vez de LatinIME ~18.7 MB)
+        ime enable rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1 || true
+        ime set rkr.simplekeyboard.inputmethod/.latin.LatinIME >/dev/null 2>&1 || true
+        # Desactivar NotificationAssistant y Autofill (libera android.ext.services ~10.5 MB en reposo)
+        settings put secure enabled_notification_assistant "" 2>/dev/null || true
+        settings put secure autofill_service null 2>/dev/null || true
+        # Desactivar los 3 servicios de ubicación residentes de microG (tablet sin GPS; ahorra ~30-33 MB RAM
+        # en reposo manteniendo Signature Spoofing 6/6 y microG operativo bajo demanda para apps)
+        pm disable com.google.android.gms/org.microg.gms.location.provider.FusedLocationProviderService >/dev/null 2>&1 || true
+        pm disable com.google.android.gms/org.microg.gms.location.provider.NetworkLocationProviderService >/dev/null 2>&1 || true
+        pm disable com.google.android.gms/org.microg.gms.location.provider.GeocodeProviderService >/dev/null 2>&1 || true
+        # Fijar único launcher AOSP Launcher3QuickStep (Home + Recents en 1 solo proceso: ahorra ~27-36 MB RAM)
+        cmd role add-role-holder --user 0 android.app.role.HOME com.android.launcher3 >/dev/null 2>&1 || true
         if dumpsys activity activities 2>/dev/null | grep -q "ResolverActivity"; then
             am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true
         fi

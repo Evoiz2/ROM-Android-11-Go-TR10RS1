@@ -48,14 +48,15 @@ persist.device_config.runtime_native.usap_pool_enabled=false
 # Límite real de procesos en caché vía DeviceConfig Android 11 (32 -> 2 en caché, 1 vacío)
 persist.device_config.activity_manager.max_cached_processes=2
 persist.device_config.activity_manager.bg_auto_restrict_min_pss_kb=32768
-# Desactivar Perfetto tracing daemons (traced + traced_probes) en segundo plano
+# Desactivar Perfetto tracing daemons (traced + traced_probes) e IORap prefetching
 persist.traced.enable=0
+ro.iorapd.enable=false
 
 # --- ART / Dalvik Heap (1 GB RAM, x86 32-bit Go ajustado; también forzado en /vendor/build.prop) ---
 dalvik.vm.heapstartsize=4m
 dalvik.vm.heapgrowthlimit=64m
 dalvik.vm.heapsize=192m
-dalvik.vm.heaptargetutilization=0.75
+dalvik.vm.heaptargetutilization=0.80
 dalvik.vm.heapminfree=512k
 dalvik.vm.heapmaxfree=2m
 dalvik.vm.dex2oat-threads=2
@@ -71,14 +72,14 @@ pm.dexopt.install=quicken
 pm.dexopt.bg-dexopt=speed-profile
 pm.dexopt.shared=quicken
 
-# --- HWUI, SurfaceFlinger & Offline Charger minui (Bay Trail Gen7 + 1280x800 + 1 GB RAM) ---
+# --- HWUI, SurfaceFlinger & Offline Charger minui (Bay Trail Gen7 + 1280x800 + drmfb triple-buffering) ---
 ro.minui.pixel_format=BGRA_8888
 ro.surface_flinger.use_color_management=false
 ro.surface_flinger.supports_background_blur=0
-ro.surface_flinger.max_frame_buffer_acquired_buffers=2
+ro.surface_flinger.max_frame_buffer_acquired_buffers=3
 persist.sys.sf.disable_blurs=1
-ro.hwui.texture_cache_size=12
-ro.hwui.layer_cache_size=6
+ro.hwui.texture_cache_size=24
+ro.hwui.layer_cache_size=12
 ro.hwui.r_buffer_cache_size=2
 ro.hwui.path_cache_size=4
 ro.hwui.drop_shadow_cache_size=2

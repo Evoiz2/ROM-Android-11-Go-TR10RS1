@@ -16,7 +16,7 @@ AURORA_URL="${AURORA_URL:-https://f-droid.org/repo/com.aurora.store_77.apk}"
 VIA_URL="${VIA_URL:-https://res.viayoo.com/v1/via-release.apk}"
 VIA_FALLBACK_URL="${VIA_FALLBACK_URL:-https://web.archive.org/web/2026id_/https://res.viayoo.com/v1/via-release.apk}"
 NEWPIPE_URL="${NEWPIPE_URL:-https://github.com/TeamNewPipe/NewPipe/releases/download/v0.29.3/NewPipe_v0.29.3.apk}"
-LAUNCHER3GO_URL="${LAUNCHER3GO_URL:-https://github.com/amirzaidi/Launcher3/releases/download/Pixel-v3.9.1/Launcher3-l3go-release.apk}"
+SIMPLEKB_URL="${SIMPLEKB_URL:-https://f-droid.org/repo/rkr.simplekeyboard.inputmethod_150.apk}"
 MICROG_GMS_URL="${MICROG_GMS_URL:-https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.google.android.gms-252432036.apk}"
 MICROG_COMPANION_URL="${MICROG_COMPANION_URL:-https://github.com/microg/GmsCore/releases/download/v0.3.18.252432/com.android.vending-84022636.apk}"
 MICROG_GSF_URL="${MICROG_GSF_URL:-https://github.com/microg/GsfProxy/releases/download/v0.1.0/GsfProxy.apk}"
@@ -73,9 +73,9 @@ fi
 if [ ! -s "$DL_DIR/NewPipe.apk" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/NewPipe.apk" "$NEWPIPE_URL"
 fi
-if [ ! -s "$DL_DIR/Launcher3Go.apk" ]; then
-  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/Launcher3Go.apk" "$LAUNCHER3GO_URL"
-  unzip -tq "$DL_DIR/Launcher3Go.apk" >/dev/null
+if [ ! -s "$DL_DIR/SimpleKeyboard.apk" ]; then
+  curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/SimpleKeyboard.apk" "$SIMPLEKB_URL"
+  unzip -tq "$DL_DIR/SimpleKeyboard.apk" >/dev/null
 fi
 if [ ! -s "$DL_DIR/GmsCore.apk" ]; then
   curl -fL --retry 5 --retry-delay 3 --retry-all-errors -o "$DL_DIR/GmsCore.apk" "$MICROG_GMS_URL"
@@ -223,6 +223,7 @@ ban_pkgs = {
     "com.android.settings.intelligence",
     "com.android.systemui.plugin.globalactions.wallet",
     "com.android.bookmarkprovider",
+    "com.android.inputmethod.latin",
     "com.android.webview",
     "com.google.android.webview",
 }
@@ -334,29 +335,30 @@ for pfx in "$SYS_PREFIX" "$PRODUCT_PREFIX" "$SYSEXT_PREFIX"; do
     "$pfx/app/ViaBrowser" "$pfx/app/NewPipe" "$pfx/app/Launcher3Go"
 done
 
-# Install Google Android System WebView 122 (x86 32-bit), Aurora Store 4.8.5, Via Browser, NewPipe, Rootless Launcher3 Go & microG (3 modules)
+# Install Google Android System WebView 122 (x86 32-bit), Aurora Store 4.8.5, Via Browser, NewPipe, Simple Keyboard 6.9 & microG (3 modules)
+# Single launcher: keep AOSP Launcher3QuickStep (com.android.launcher3) for both Home & Recents (saves ~30-36 MB RAM vs dual launcher)
 sudo mkdir -p "$SYS_PREFIX/app/webview" "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
-              "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" \
+              "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/SimpleKeyboard" \
               "$SYS_PREFIX/priv-app/GmsCore" "$SYS_PREFIX/priv-app/Phonesky" "$SYS_PREFIX/priv-app/GsfProxy" \
               "$SYS_PREFIX/etc/permissions" "$SYS_PREFIX/etc/sysconfig"
 sudo cp "$DL_DIR/GoogleWebView_x86.apk" "$SYS_PREFIX/app/webview/webview.apk"
 sudo cp "$DL_DIR/AuroraStore.apk" "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk"
 sudo cp "$DL_DIR/ViaBrowser.apk" "$SYS_PREFIX/app/ViaBrowser/ViaBrowser.apk"
 sudo cp "$DL_DIR/NewPipe.apk" "$SYS_PREFIX/app/NewPipe/NewPipe.apk"
-sudo cp "$DL_DIR/Launcher3Go.apk" "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk"
+sudo cp "$DL_DIR/SimpleKeyboard.apk" "$SYS_PREFIX/app/SimpleKeyboard/SimpleKeyboard.apk"
 sudo cp "$DL_DIR/GmsCore.apk" "$SYS_PREFIX/priv-app/GmsCore/GmsCore.apk"
 sudo cp "$DL_DIR/Phonesky.apk" "$SYS_PREFIX/priv-app/Phonesky/Phonesky.apk"
 sudo cp "$DL_DIR/GsfProxy.apk" "$SYS_PREFIX/priv-app/GsfProxy/GsfProxy.apk"
 sudo cp "$ROOT_DIR/system_mods/etc/permissions/privapp-permissions-microg.xml" "$SYS_PREFIX/etc/permissions/privapp-permissions-microg.xml"
 sudo cp "$ROOT_DIR/system_mods/etc/sysconfig/microg.xml" "$SYS_PREFIX/etc/sysconfig/microg.xml"
 sudo chmod 0755 "$SYS_PREFIX/app/webview" "$SYS_PREFIX/app/AuroraStore" "$SYS_PREFIX/app/ViaBrowser" \
-                "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/Launcher3Go" \
+                "$SYS_PREFIX/app/NewPipe" "$SYS_PREFIX/app/SimpleKeyboard" \
                 "$SYS_PREFIX/priv-app/GmsCore" "$SYS_PREFIX/priv-app/Phonesky" "$SYS_PREFIX/priv-app/GsfProxy"
 sudo chmod 0644 "$SYS_PREFIX/app/webview/webview.apk" \
                 "$SYS_PREFIX/app/AuroraStore/AuroraStore.apk" \
                 "$SYS_PREFIX/app/ViaBrowser/ViaBrowser.apk" \
                 "$SYS_PREFIX/app/NewPipe/NewPipe.apk" \
-                "$SYS_PREFIX/app/Launcher3Go/Launcher3Go.apk" \
+                "$SYS_PREFIX/app/SimpleKeyboard/SimpleKeyboard.apk" \
                 "$SYS_PREFIX/priv-app/GmsCore/GmsCore.apk" \
                 "$SYS_PREFIX/priv-app/Phonesky/Phonesky.apk" \
                 "$SYS_PREFIX/priv-app/GsfProxy/GsfProxy.apk" \
@@ -499,7 +501,7 @@ vendor_overrides = {
     "dalvik.vm.heapstartsize": "4m",
     "dalvik.vm.heapgrowthlimit": "64m",
     "dalvik.vm.heapsize": "192m",
-    "dalvik.vm.heaptargetutilization": "0.75",
+    "dalvik.vm.heaptargetutilization": "0.80",
     "dalvik.vm.heapminfree": "512k",
     "dalvik.vm.heapmaxfree": "2m",
 }
@@ -514,6 +516,18 @@ for ep in extra_props:
 PY
 sudo cp "$WORK_DIR/build.prop.new" "$SYS_PREFIX/build.prop"
 sudo chmod 0644 "$SYS_PREFIX/build.prop"
+
+# Clean ~57 unused Accent/Cutout/Font/IconPack/IconShape overlays from /product/overlay (saves SystemUI/system_server .apk mmap RAM)
+if sudo test -d "$PRODUCT_PREFIX/overlay"; then
+  echo "Cleaning unused theme/icon/cutout overlays in $PRODUCT_PREFIX/overlay..."
+  sudo find "$PRODUCT_PREFIX/overlay" -mindepth 1 -maxdepth 1 \
+    ! -name 'NavigationBarMode3Button' \
+    ! -name 'NavigationBarModeGestural' \
+    ! -name 'GesturalNavigationOverlayHidden.apk' \
+    ! -name 'TR10RS1GoFrameworkOverlay' \
+    ! -name 'TR10RS1SystemUIOverlay' \
+    -exec rm -rf {} +
+fi
 
 # Install RRO overlays (both in /product/overlay so they apply cleanly in both Treble & non-Treble Android 11)
 for d in "$VENDOR_PREFIX/overlay" "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware" "$SYS_PREFIX/lib/firmware" "$SYS_PREFIX/etc/firmware" "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules"; do
@@ -586,12 +600,31 @@ sudo rm -f \
   "$SYS_PREFIX/etc/init/powerbtnd.rc" "$VENDOR_PREFIX/etc/init/powerbtnd.rc" \
   "$VENDOR_PREFIX/etc/init/rild.rc" "$VENDOR_PREFIX/etc/init/rild.legacy.rc" \
   "$SYS_PREFIX/etc/init/incidentd.rc" "$SYS_PREFIX/etc/init/mdnsd.rc" "$SYS_PREFIX/etc/init/traced_perf.rc" \
+  "$SYS_PREFIX/etc/init/iorapd.rc" \
   "$VENDOR_PREFIX/etc/init/android.hardware.gnss@1.0-service.rc" \
   "$VENDOR_PREFIX/etc/init/android.hardware.cas@"*.rc \
   "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.cas@"*.xml \
   "$SYS_PREFIX/etc/init/thermalservice.rc" \
   "$VENDOR_PREFIX/etc/init/android.hardware.thermal@"*.rc \
   "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.thermal@"*.xml
+
+# Switch Intel Bay Trail HWComposer from drm_hwcomposer (sprite-plane artifacts on VLV i965) to clean GPU-composited drmfb
+if sudo test -x "$VENDOR_PREFIX/bin/hw/android.hardware.graphics.composer@2.1-service.drmfb" && \
+   sudo test -f "$VENDOR_PREFIX/etc/init/android.hardware.graphics.composer@2.1-service.rc"; then
+  echo "Configuring clean GPU-composited vendor.hwcomposer-2-1 (drmfb) for Bay Trail i965..."
+  cat <<'HWC_RC' | sudo tee "$VENDOR_PREFIX/etc/init/android.hardware.graphics.composer@2.1-service.rc" >/dev/null
+service vendor.hwcomposer-2-1 /vendor/bin/hw/android.hardware.graphics.composer@2.1-service.drmfb
+    interface android.hardware.graphics.composer@2.1::IComposer default
+    class hal animation
+    user system
+    group graphics drmrpc
+    capabilities SYS_NICE NET_ADMIN
+    onrestart restart surfaceflinger
+    writepid /dev/cpuset/system-background/tasks
+HWC_RC
+  sudo chmod 0644 "$VENDOR_PREFIX/etc/init/android.hardware.graphics.composer@2.1-service.rc"
+  sudo rm -f "$VENDOR_PREFIX/etc/init/android.hardware.graphics.composer@2.1-service.drmfb.rc"
+fi
 
 # Cleanly drop gnss & cas HAL entries from vendor manifest(s) so hwservicemanager never waits on them
 sudo python3 - "$VENDOR_PREFIX/manifest.xml" "$VENDOR_PREFIX/etc/vintf/manifest.xml" <<'PY'
@@ -1056,7 +1089,7 @@ has_pkg_dir() {
   done
   return 1
 }
-for req_pkg in SystemUI Settings PackageInstaller Launcher3Go webview; do
+for req_pkg in SystemUI Settings PackageInstaller Launcher3QuickStep SimpleKeyboard webview GmsCore Phonesky; do
   has_pkg_dir "$req_pkg" || { echo "FATAL: Mandatory core Android package missing: $req_pkg" >&2; exit 1; }
 done
 if ! has_pkg_dir InProcessNetworkStack && ! has_pkg_dir NetworkStack; then
@@ -1180,7 +1213,7 @@ mkbootimg \
   --ramdisk_offset 0x02000000 \
   --tags_offset 0x00000100 \
   --pagesize 2048 \
-  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 quiet loglevel=0 console=ttyS0,115200n8 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 drm.vblankoffdelay=1" \
+  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 quiet loglevel=0 console=ttyS0,115200n8 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 drm.vblankoffdelay=1 GRALLOC=gbm" \
   --output "$RELEASE_DIR/boot.img"
 
 cp "$ROOT_DIR/flash/partition.tbl" "$RELEASE_DIR/partition.tbl"
