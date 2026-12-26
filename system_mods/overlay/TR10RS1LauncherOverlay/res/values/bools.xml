@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ajustes exactos de AOSP Android 11 Launcher3QuickStepGo (go/res + go/AndroidManifest) -->
+    <bool name="config_largeHeap">false</bool>
+    <bool name="notification_dots_enabled">false</bool>
+</resources>

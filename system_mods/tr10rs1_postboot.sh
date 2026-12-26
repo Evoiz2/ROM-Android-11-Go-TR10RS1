@@ -113,8 +113,9 @@ while [ $i -lt 60 ]; do
         pm disable com.google.android.gms/org.microg.gms.location.provider.GeocodeProviderService >/dev/null 2>&1 || true
         # Fijar único launcher AOSP Launcher3QuickStep (Home + Recents en 1 solo proceso: ahorra ~27-36 MB RAM)
         cmd role add-role-holder --user 0 android.app.role.HOME com.android.launcher3 >/dev/null 2>&1 || true
-        # Deshabilitar componentes sin uso de QuickStep (puntos de notificación, búsqueda de Ajustes y test provider)
+        # Deshabilitar componentes sin uso de QuickStep (modo AOSP Android 11 Go: sin puntos de notificación, AddItemActivity ni providers extra)
         pm disable com.android.launcher3/.notification.NotificationListener >/dev/null 2>&1 || true
+        pm disable com.android.launcher3/.dragndrop.AddItemActivity >/dev/null 2>&1 || true
         pm disable com.android.launcher3/com.android.quickstep.LauncherSearchIndexablesProvider >/dev/null 2>&1 || true
         pm disable com.android.launcher3/.testing.TestInformationProvider >/dev/null 2>&1 || true
         if dumpsys activity activities 2>/dev/null | grep -q "ResolverActivity"; then
