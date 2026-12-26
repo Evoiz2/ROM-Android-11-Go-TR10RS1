@@ -113,6 +113,10 @@ while [ $i -lt 60 ]; do
         pm disable com.google.android.gms/org.microg.gms.location.provider.GeocodeProviderService >/dev/null 2>&1 || true
         # Fijar único launcher AOSP Launcher3QuickStep (Home + Recents en 1 solo proceso: ahorra ~27-36 MB RAM)
         cmd role add-role-holder --user 0 android.app.role.HOME com.android.launcher3 >/dev/null 2>&1 || true
+        # Deshabilitar componentes sin uso de QuickStep (puntos de notificación, búsqueda de Ajustes y test provider)
+        pm disable com.android.launcher3/.notification.NotificationListener >/dev/null 2>&1 || true
+        pm disable com.android.launcher3/com.android.quickstep.LauncherSearchIndexablesProvider >/dev/null 2>&1 || true
+        pm disable com.android.launcher3/.testing.TestInformationProvider >/dev/null 2>&1 || true
         if dumpsys activity activities 2>/dev/null | grep -q "ResolverActivity"; then
             am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true
         fi
@@ -125,8 +129,6 @@ while [ $i -lt 60 ]; do
         pm grant com.android.camera2 android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
         # Evitar que Aurora Store quede residente en segundo plano (~23 MB RAM)
         cmd appops set com.aurora.store RUN_IN_BACKGROUND ignore 2>/dev/null || true
-        # Optimizar en segundo plano SystemUI y Launcher3 con speed-profile (UI y Recents más ágiles)
-        (sleep 45; cmd package compile -m speed-profile com.android.systemui >/dev/null 2>&1 || true; cmd package compile -m speed-profile com.android.launcher3 >/dev/null 2>&1 || true) &
         break
     fi
     sleep 2

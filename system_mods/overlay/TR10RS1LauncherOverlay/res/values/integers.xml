@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Desactiva el desenfoque de profundidad en Recents/All Apps (ahorra Native Heap y GPU Bay Trail) -->
+    <integer name="max_depth_blur_radius">0</integer>
+    <!-- Recorta cachés en memoria de iconos y miniaturas de Recents en Launcher3QuickStep (1 GB RAM) -->
+    <integer name="recentsIconCacheSize">4</integer>
+    <integer name="recentsThumbnailCacheSize">2</integer>
+</resources>

@@ -39,6 +39,7 @@ test -s "$KERNEL_OUT/acpi_override.cpio"
 test -s "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk"
 test -s "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk"
 test -s "$OVERLAY_OUT/TR10RS1SettingsOverlay.apk"
+test -s "$OVERLAY_OUT/TR10RS1LauncherOverlay.apk"
 
 echo "[2/7] Downloading Android-x86 11 (r-x86 32-bit), Houdini 11, Google WebView 122 x86, TR10RS1 base & FOSS apps..."
 DL_DIR="${DL_DIR:-$ROOT_DIR/work/downloads}"
@@ -528,6 +529,7 @@ if sudo test -d "$PRODUCT_PREFIX/overlay"; then
     ! -name 'TR10RS1GoFrameworkOverlay' \
     ! -name 'TR10RS1SystemUIOverlay' \
     ! -name 'TR10RS1SettingsOverlay' \
+    ! -name 'TR10RS1LauncherOverlay' \
     -exec rm -rf {} +
 fi
 
@@ -543,21 +545,26 @@ sudo mkdir -p "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware/rtl_bt" \
               "$SYS_PREFIX/etc/default-permissions" \
               "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay" \
               "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay" \
-              "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay"
+              "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay" \
+              "$PRODUCT_PREFIX/overlay/TR10RS1LauncherOverlay"
 sudo rm -f "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" \
            "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk" \
-           "$VENDOR_PREFIX/overlay/TR10RS1SettingsOverlay.apk"
+           "$VENDOR_PREFIX/overlay/TR10RS1SettingsOverlay.apk" \
+           "$VENDOR_PREFIX/overlay/TR10RS1LauncherOverlay.apk"
 sudo cp "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay/TR10RS1GoFrameworkOverlay.apk"
 sudo cp "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
 sudo cp "$OVERLAY_OUT/TR10RS1SettingsOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay/TR10RS1SettingsOverlay.apk"
+sudo cp "$OVERLAY_OUT/TR10RS1LauncherOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1LauncherOverlay/TR10RS1LauncherOverlay.apk"
 sudo cp "$ROOT_DIR/system_mods/etc/default-permissions/default-permissions-tr10rs1.xml" \
         "$SYS_PREFIX/etc/default-permissions/default-permissions-tr10rs1.xml"
 sudo chmod 0755 "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay" \
                 "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay" \
-                "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay"
+                "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay" \
+                "$PRODUCT_PREFIX/overlay/TR10RS1LauncherOverlay"
 sudo chmod 0644 "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay/TR10RS1GoFrameworkOverlay.apk" \
                 "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk" \
                 "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay/TR10RS1SettingsOverlay.apk" \
+                "$PRODUCT_PREFIX/overlay/TR10RS1LauncherOverlay/TR10RS1LauncherOverlay.apk" \
                 "$SYS_PREFIX/etc/default-permissions/default-permissions-tr10rs1.xml"
 
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/init.sh" "$VENDOR_PREFIX/etc/init.sh"

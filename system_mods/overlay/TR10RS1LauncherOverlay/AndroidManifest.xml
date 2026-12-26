@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.tr10rs1.launcher.overlay">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="30" />
+    <overlay
+        android:targetPackage="com.android.launcher3"
+        android:priority="999"
+        android:isStatic="true" />
+    <application android:hasCode="false" />
+</manifest>
