@@ -7,7 +7,8 @@ CONFIG_IA32_EMULATION=y
 CONFIG_BINFMT_MISC=y
 # CONFIG_RANDOMIZE_BASE is not set
 # CONFIG_KERNEL_GZIP is not set
-CONFIG_KERNEL_XZ=y
+# CONFIG_KERNEL_XZ is not set
+CONFIG_KERNEL_LZ4=y
 # CONFIG_FTRACE is not set
 # CONFIG_FUNCTION_TRACER is not set
 # CONFIG_KALLSYMS_ALL is not set
@@ -318,6 +319,24 @@ CONFIG_DEFAULT_TCP_CONG="bbr"
 # CONFIG_SND_SOC_INTEL_BYTCR_WM5102_MACH is not set
 # CONFIG_SND_SOC_INTEL_BYTCR_RT5651_MACH is not set
 
-# --- Nivel 3: Clang ThinLTO (menor tamaño de bzImage y mejor uso de caché L1 del Atom Z3735F) ---
+# --- Nivel 3: Clang ThinLTO + recorte exacto 4 núcleos UMA + HZ=300 (Atom Z3735F 1 GB RAM) ---
 # CONFIG_LTO_CLANG_FULL is not set
 CONFIG_LTO_CLANG_THIN=y
+# CONFIG_MAXSMP is not set
+CONFIG_NR_CPUS=4
+# CONFIG_NUMA is not set
+# CONFIG_HZ_100 is not set
+# CONFIG_HZ_250 is not set
+CONFIG_HZ_300=y
+# CONFIG_HZ_1000 is not set
+CONFIG_HZ=300
+# CONFIG_MAGIC_SYSRQ is not set
+# CONFIG_HIBERNATION is not set
+# CONFIG_PCI_IOV is not set
+# CONFIG_ISO9660_FS is not set
+# CONFIG_UDF_FS is not set
+# CONFIG_USB_PRINTER is not set
+# CONFIG_NFC is not set
+# CONFIG_CAN is not set
+# CONFIG_HAMRADIO is not set
+# CONFIG_INFINIBAND is not set

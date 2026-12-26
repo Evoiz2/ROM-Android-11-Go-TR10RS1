@@ -11,6 +11,9 @@ stop thermal-daemon 2>/dev/null || true
 stop rtk_hciattach 2>/dev/null || true
 stop console 2>/dev/null || true
 
+# Reducir escrituras innecesarias y micro-tirones I/O en la eMMC (/data)
+mount -o remount,noatime,nodiratime,commit=60 /data 2>/dev/null || true
+
 # 1) Activar USB ConfigFS (ADB) INMEDIATAMENTE con detección dinámica de UDC
 setprop service.adb.tcp.port 5555
 UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
@@ -122,6 +125,8 @@ while [ $i -lt 60 ]; do
         pm grant com.android.camera2 android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
         # Evitar que Aurora Store quede residente en segundo plano (~23 MB RAM)
         cmd appops set com.aurora.store RUN_IN_BACKGROUND ignore 2>/dev/null || true
+        # Optimizar en segundo plano SystemUI y Launcher3 con speed-profile (UI y Recents más ágiles)
+        (sleep 45; cmd package compile -m speed-profile com.android.systemui >/dev/null 2>&1 || true; cmd package compile -m speed-profile com.android.launcher3 >/dev/null 2>&1 || true) &
         break
     fi
     sleep 2

@@ -1222,8 +1222,16 @@ mkbootimg \
   --ramdisk_offset 0x02000000 \
   --tags_offset 0x00000100 \
   --pagesize 2048 \
-  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 quiet loglevel=0 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 drm.vblankoffdelay=1 GRALLOC=gbm" \
+  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 preempt=full quiet loglevel=0 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 i915.enable_fbc=1 i915.enable_psr=0 drm.vblankoffdelay=1 GRALLOC=gbm" \
   --output "$RELEASE_DIR/boot.img"
+
+BOOT_BYTES=$(stat -c%s "$RELEASE_DIR/boot.img")
+MAX_BOOT_BYTES=$((23 * 1024 * 1024))
+if [ "$BOOT_BYTES" -gt "$MAX_BOOT_BYTES" ]; then
+  echo "FATAL: boot.img ($((BOOT_BYTES / 1024 / 1024)) MiB) exceeds 23 MiB safety limit for 24 MiB boot partition!" >&2
+  exit 1
+fi
+echo "Verified boot.img size: $((BOOT_BYTES / 1024)) KiB (fits cleanly in 24 MiB boot partition)"
 
 cp "$ROOT_DIR/flash/partition.tbl" "$RELEASE_DIR/partition.tbl"
 cp "$ROOT_DIR/flash/flash_tr10rs1.sh" "$RELEASE_DIR/flash_tr10rs1.sh"
