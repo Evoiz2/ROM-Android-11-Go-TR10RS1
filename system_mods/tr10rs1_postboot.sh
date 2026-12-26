@@ -9,6 +9,7 @@
 stop powerbtnd 2>/dev/null || true
 stop thermal-daemon 2>/dev/null || true
 stop rtk_hciattach 2>/dev/null || true
+stop console 2>/dev/null || true
 
 # 1) Activar USB ConfigFS (ADB) INMEDIATAMENTE con detección dinámica de UDC
 setprop service.adb.tcp.port 5555
@@ -45,16 +46,17 @@ while [ $i -lt 60 ]; do
         settings put global development_settings_enabled 1
         settings put global enable_freeform_support 0
         if [ "$(settings get global tr10rs1_a11_init)" != "1" ]; then
-            settings put global window_animation_scale 0.25
-            settings put global transition_animation_scale 0.25
-            settings put global animator_duration_scale 0.35
+            settings put global window_animation_scale 0.35
+            settings put global transition_animation_scale 0.35
+            settings put global animator_duration_scale 0.40
             settings put global webview_multiprocess 0
-            settings put global activity_manager_constants "max_cached_processes=2,content_provider_retain_time=5000,service_max_inactivity=300000"
+            settings put global activity_manager_constants "max_cached_processes=1,content_provider_retain_time=5000,service_max_inactivity=300000"
             settings put secure location_mode 0
             settings put secure screensaver_enabled 0
             settings put secure enabled_notification_assistant ""
             settings put secure autofill_service null
             settings put global wifi_networks_available_notification_on 0
+            settings put global wifi_connected_mac_randomization_enabled 0
             settings put global wifi_sleep_policy 2
             settings put global device_idle_constants "light_after_inactive_to=120000,light_pre_idle_to=180000,light_idle_to=300000,inactive_to=300000,sensing_to=60000,locating_to=15000,motion_inactive_to=180000,idle_after_inactive_to=300000"
             settings put system screen_off_timeout 60000
@@ -64,11 +66,21 @@ while [ $i -lt 60 ]; do
             setprop persist.sys.timezone America/Caracas
             settings put global tr10rs1_a11_init 1
         fi
+        if [ "$(settings get global tr10rs1_a11_init_v2)" != "1" ]; then
+            settings put global window_animation_scale 0.35
+            settings put global transition_animation_scale 0.35
+            settings put global animator_duration_scale 0.40
+            settings put global activity_manager_constants "max_cached_processes=1,content_provider_retain_time=5000,service_max_inactivity=300000"
+            settings put global wifi_connected_mac_randomization_enabled 0
+            settings put global tr10rs1_a11_init_v2 1
+        fi
         # Desactivar USAP pool (elimina 18 procesos usap64/usap32 ociosos = ~45-60 MB RAM real)
         device_config put runtime_native usap_pool_enabled false >/dev/null 2>&1 || true
-        # Fijar límite real de procesos cacheados en Android 11 vía DeviceConfig (32 -> 2)
-        device_config put activity_manager max_cached_processes 2 >/dev/null 2>&1 || true
-        device_config put activity_manager bg_auto_restrict_min_pss_kb 32768 >/dev/null 2>&1 || true
+        # Fijar límite real de procesos cacheados en Android 11 vía DeviceConfig (32 -> 1)
+        device_config put activity_manager max_cached_processes 1 >/dev/null 2>&1 || true
+        device_config put activity_manager bg_auto_restrict_min_pss_kb 24576 >/dev/null 2>&1 || true
+        # Evitar MAC randomization en RTL8723BS
+        settings put global wifi_connected_mac_randomization_enabled 0 2>/dev/null || true
         # Activar Google WebView x86 (122) y desactivar WebView multiprocess (detiene webview_zygote y ahorra ~15-20 MB PSS)
         cmd webviewupdate set-webview-implementation com.google.android.webview >/dev/null 2>&1 || true
         cmd webviewupdate disable-multiprocess >/dev/null 2>&1 || true
@@ -86,9 +98,11 @@ while [ $i -lt 60 ]; do
         done
         settings put secure enabled_input_methods "rkr.simplekeyboard.inputmethod/.latin.LatinIME" 2>/dev/null || true
         settings put secure default_input_method "rkr.simplekeyboard.inputmethod/.latin.LatinIME" 2>/dev/null || true
-        # Desactivar NotificationAssistant y Autofill (libera android.ext.services ~10.5 MB en reposo)
+        # Desactivar NotificationAssistant y Autofill (libera android.ext.services ~10-18 MB en reposo)
         settings put secure enabled_notification_assistant "" 2>/dev/null || true
         settings put secure autofill_service null 2>/dev/null || true
+        pm disable android.ext.services/.notification.Assistant >/dev/null 2>&1 || true
+        pm disable android.ext.services/.autofill.InlineSuggestionRenderServiceImpl >/dev/null 2>&1 || true
         # Desactivar los 3 servicios de ubicación residentes de microG (tablet sin GPS; ahorra ~30-33 MB RAM
         # en reposo manteniendo Signature Spoofing 6/6 y microG operativo bajo demanda para apps)
         pm disable com.google.android.gms/org.microg.gms.location.provider.FusedLocationProviderService >/dev/null 2>&1 || true
@@ -99,9 +113,13 @@ while [ $i -lt 60 ]; do
         if dumpsys activity activities 2>/dev/null | grep -q "ResolverActivity"; then
             am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true
         fi
-        # Conceder permisos de almacenamiento a Galería AOSP
+        # Conceder permisos de almacenamiento y cámara a Galería AOSP y Cámara
         pm grant com.android.gallery3d android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
         pm grant com.android.gallery3d android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
+        pm grant com.android.camera2 android.permission.CAMERA 2>/dev/null || true
+        pm grant com.android.camera2 android.permission.RECORD_AUDIO 2>/dev/null || true
+        pm grant com.android.camera2 android.permission.READ_EXTERNAL_STORAGE 2>/dev/null || true
+        pm grant com.android.camera2 android.permission.WRITE_EXTERNAL_STORAGE 2>/dev/null || true
         # Evitar que Aurora Store quede residente en segundo plano (~23 MB RAM)
         cmd appops set com.aurora.store RUN_IN_BACKGROUND ignore 2>/dev/null || true
         break
@@ -113,6 +131,8 @@ done
 # 4) Reasegurar ADB TCP 5555, Wi-Fi sin power_save e Intel Houdini 11 (ARMv7 32-bit) en binfmt_misc
 setprop service.adb.tcp.port 5555
 iw dev wlan0 set power_save off 2>/dev/null || true
+# Reaplicar power_save off tras asociación inicial de wpa_supplicant (evita caídas en RTL8723BS)
+(sleep 15; iw dev wlan0 set power_save off 2>/dev/null || true; sleep 25; iw dev wlan0 set power_save off 2>/dev/null || true) &
 if [ "$(getprop persist.sys.nativebridge)" != "1" ]; then
     setprop persist.sys.nativebridge 1
 fi

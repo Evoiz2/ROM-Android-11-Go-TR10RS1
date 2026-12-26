@@ -64,6 +64,7 @@ keytool -genkeypair -noprompt \
 
 build_one_overlay "TR10RS1GoFrameworkOverlay"
 build_one_overlay "TR10RS1SystemUIOverlay"
+build_one_overlay "TR10RS1SettingsOverlay"
 
-ls -lh "$OUT_DIR/TR10RS1GoFrameworkOverlay.apk" "$OUT_DIR/TR10RS1SystemUIOverlay.apk"
+ls -lh "$OUT_DIR/TR10RS1GoFrameworkOverlay.apk" "$OUT_DIR/TR10RS1SystemUIOverlay.apk" "$OUT_DIR/TR10RS1SettingsOverlay.apk"
 echo "OVERLAY_BUILD_OK"

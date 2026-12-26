@@ -10,3 +10,6 @@ linux/
 *.apk
 *.tmp
 !system_mods/vendor/
+
+__pycache__/
+*.pyc

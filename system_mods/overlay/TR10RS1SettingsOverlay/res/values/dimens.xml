@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Elimina los 32dp vacíos de la barra de búsqueda oculta que recortaban "Información del tablet" al fondo -->
+    <dimen name="search_bar_margin">0dp</dimen>
+</resources>

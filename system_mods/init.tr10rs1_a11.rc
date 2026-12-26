@@ -87,6 +87,17 @@ on boot
     write /sys/devices/system/cpu/cpu1/cpufreq/scaling_max_freq 1833000
     write /sys/devices/system/cpu/cpu2/cpufreq/scaling_max_freq 1833000
     write /sys/devices/system/cpu/cpu3/cpufreq/scaling_max_freq 1833000
+    write /sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us 1000
+
+    # Aislamiento cpuset en 4 núcleos Atom Z3735F: UI/top-app en 0-3, fondo confinado a núcleo 0 (evita tirones de animación)
+    write /dev/cpuset/top-app/cpus 0-3
+    write /dev/cpuset/foreground/cpus 0-3
+    write /dev/cpuset/system-background/cpus 0-1
+    write /dev/cpuset/background/cpus 0
+    write /dev/cpuset/restricted/cpus 0
+
+    # Detener consola en serie (elimina notificación persistente de rendimiento y ahorra ~1.5 MB RAM)
+    stop console
 
     # Runtime PM PCI Bay Trail para permitir S0i3 profundo (evita calentamiento y drenaje en suspensión)
     write /sys/bus/pci/devices/0000:00:02.0/power/control auto
@@ -164,3 +175,6 @@ on property:init.svc.mdnsd=running
 
 on property:init.svc.iorapd=running
     stop iorapd
+
+on property:init.svc.console=running
+    stop console

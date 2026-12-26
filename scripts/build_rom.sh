@@ -38,6 +38,7 @@ test -s "$KERNEL_OUT/bzImage"
 test -s "$KERNEL_OUT/acpi_override.cpio"
 test -s "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk"
 test -s "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk"
+test -s "$OVERLAY_OUT/TR10RS1SettingsOverlay.apk"
 
 echo "[2/7] Downloading Android-x86 11 (r-x86 32-bit), Houdini 11, Google WebView 122 x86, TR10RS1 base & FOSS apps..."
 DL_DIR="${DL_DIR:-$ROOT_DIR/work/downloads}"
@@ -526,6 +527,7 @@ if sudo test -d "$PRODUCT_PREFIX/overlay"; then
     ! -name 'GesturalNavigationOverlayHidden.apk' \
     ! -name 'TR10RS1GoFrameworkOverlay' \
     ! -name 'TR10RS1SystemUIOverlay' \
+    ! -name 'TR10RS1SettingsOverlay' \
     -exec rm -rf {} +
 fi
 
@@ -538,14 +540,25 @@ done
 sudo mkdir -p "$VENDOR_PREFIX/etc" "$VENDOR_PREFIX/firmware/rtl_bt" \
               "$SYS_PREFIX/lib/firmware/rtl_bt" "$SYS_PREFIX/etc/firmware/rtl_bt" \
               "$SYS_PREFIX/usr/idc" "$SYS_PREFIX/lib/modules" \
+              "$SYS_PREFIX/etc/default-permissions" \
               "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay" \
-              "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
-sudo rm -f "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk"
+              "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay" \
+              "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay"
+sudo rm -f "$VENDOR_PREFIX/overlay/TR10RS1GoFrameworkOverlay.apk" \
+           "$VENDOR_PREFIX/overlay/TR10RS1SystemUIOverlay.apk" \
+           "$VENDOR_PREFIX/overlay/TR10RS1SettingsOverlay.apk"
 sudo cp "$OVERLAY_OUT/TR10RS1GoFrameworkOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay/TR10RS1GoFrameworkOverlay.apk"
 sudo cp "$OVERLAY_OUT/TR10RS1SystemUIOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
-sudo chmod 0755 "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay" "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay"
+sudo cp "$OVERLAY_OUT/TR10RS1SettingsOverlay.apk" "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay/TR10RS1SettingsOverlay.apk"
+sudo cp "$ROOT_DIR/system_mods/etc/default-permissions/default-permissions-tr10rs1.xml" \
+        "$SYS_PREFIX/etc/default-permissions/default-permissions-tr10rs1.xml"
+sudo chmod 0755 "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay" \
+                "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay" \
+                "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay"
 sudo chmod 0644 "$PRODUCT_PREFIX/overlay/TR10RS1GoFrameworkOverlay/TR10RS1GoFrameworkOverlay.apk" \
-                "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk"
+                "$PRODUCT_PREFIX/overlay/TR10RS1SystemUIOverlay/TR10RS1SystemUIOverlay.apk" \
+                "$PRODUCT_PREFIX/overlay/TR10RS1SettingsOverlay/TR10RS1SettingsOverlay.apk" \
+                "$SYS_PREFIX/etc/default-permissions/default-permissions-tr10rs1.xml"
 
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/init.sh" "$VENDOR_PREFIX/etc/init.sh"
 sudo cp "$ROOT_DIR/system_mods/vendor/etc/mixer_paths.xml" "$VENDOR_PREFIX/etc/mixer_paths.xml"
@@ -596,14 +609,18 @@ for so_path in cands:
         print(f"Note: {so_path} had {cnt} matches for legacy start_threshold=1024 struct (leaving untouched)")
 PY
 
-# Remove daemons for nonexistent TR10RS1 hardware & background telemetry/profiling
-# CRITICAL: also remove matching VINTF manifest fragments (thermal@*.xml, cas@*.xml) so SystemServer never blocks!
+# Remove daemons for nonexistent TR10RS1 hardware & background telemetry/profiling/unused Widevine-less DRM
+# CRITICAL: also remove matching VINTF manifest fragments (thermal@*.xml, cas@*.xml, drm@*.xml) so SystemServer never blocks!
 sudo rm -f \
   "$SYS_PREFIX/bin/powerbtnd" "$VENDOR_PREFIX/bin/powerbtnd" \
   "$SYS_PREFIX/etc/init/powerbtnd.rc" "$VENDOR_PREFIX/etc/init/powerbtnd.rc" \
   "$VENDOR_PREFIX/etc/init/rild.rc" "$VENDOR_PREFIX/etc/init/rild.legacy.rc" \
   "$SYS_PREFIX/etc/init/incidentd.rc" "$SYS_PREFIX/etc/init/mdnsd.rc" "$SYS_PREFIX/etc/init/traced_perf.rc" \
   "$SYS_PREFIX/etc/init/iorapd.rc" \
+  "$SYS_PREFIX/etc/init/drmserver.rc" \
+  "$VENDOR_PREFIX/etc/init/android.hardware.drm@1.0-service.rc" \
+  "$VENDOR_PREFIX/etc/init/android.hardware.drm@1.3-service.clearkey.rc" \
+  "$VENDOR_PREFIX/etc/vintf/manifest/manifest_android.hardware.drm@"*.xml \
   "$VENDOR_PREFIX/etc/init/android.hardware.gnss@1.0-service.rc" \
   "$VENDOR_PREFIX/etc/init/android.hardware.cas@"*.rc \
   "$VENDOR_PREFIX/etc/vintf/manifest/android.hardware.cas@"*.xml \
@@ -629,14 +646,14 @@ HWC_RC
   sudo rm -f "$VENDOR_PREFIX/etc/init/android.hardware.graphics.composer@2.1-service.drmfb.rc"
 fi
 
-# Cleanly drop gnss & cas HAL entries from vendor manifest(s) so hwservicemanager never waits on them
+# Cleanly drop gnss, cas & unused drm HAL entries from vendor manifest(s) so hwservicemanager never waits on them
 sudo python3 - "$VENDOR_PREFIX/manifest.xml" "$VENDOR_PREFIX/etc/vintf/manifest.xml" <<'PY'
 import os, re, sys
 for p in sys.argv[1:]:
     if os.path.isfile(p):
         s = open(p, "r", encoding="utf-8").read()
         new_s = re.sub(
-            r"\s*<hal\b[^>]*>\s*<name>android\.hardware\.(?:gnss|cas)</name>.*?</hal>",
+            r"\s*<hal\b[^>]*>\s*<name>android\.hardware\.(?:gnss|cas|drm)</name>.*?</hal>",
             "",
             s,
             flags=re.S,
@@ -644,7 +661,7 @@ for p in sys.argv[1:]:
         if new_s != s:
             open(p, "w", encoding="utf-8", newline="\n").write(new_s)
             os.chmod(p, 0o644)
-            print(f"Removed unused gnss/cas HAL entries from {p}")
+            print(f"Removed unused gnss/cas/drm HAL entries from {p}")
 PY
 
 # Remove freeform/floating-window feature permission so Recents stays clean, and advertise USB Host OTG
@@ -660,48 +677,20 @@ cat <<'XML' | sudo tee "$SYS_PREFIX/etc/permissions/android.hardware.usb.host.xm
 XML
 sudo chmod 0644 "$SYS_PREFIX/etc/permissions/android.hardware.usb.host.xml"
 
-# Fix front camera (cameraId="1", gc0310 max 640x480) media_profiles*.xml:
-# Removing bogus 1280x720 profiles prevents cameraserver/mediaserver crash & hang on Stop recording,
-# and upgrading AAC audio from 8kHz/12.2kbps -> 44.1kHz/96kbps fixes muffled video audio.
-sudo python3 - "$SYS_PREFIX/etc/media_profiles.xml" "$VENDOR_PREFIX/etc/media_profiles.xml" "$VENDOR_PREFIX/etc/media_profiles_V1_0.xml" <<'PY'
-import os, re, sys, xml.etree.ElementTree as ET
-
-for mp in sys.argv[1:]:
-    if not os.path.isfile(mp) or os.path.islink(mp):
-        continue
-    src = open(mp, "r", encoding="utf-8", errors="replace").read()
-    if '<CamcorderProfiles cameraId="1">' not in src:
-        continue
-    idx1 = src.index('<CamcorderProfiles cameraId="1">')
-    idx_end1 = src.index('</CamcorderProfiles>', idx1) + len('</CamcorderProfiles>')
-    part0, part1, part2 = src[:idx1], src[idx1:idx_end1], src[idx_end1:]
-
-    def upgrade_aac(chunk):
-        return re.sub(
-            r'<Audio\s+codec="aac"\s+bitRate="12200"\s+sampleRate="8000"\s+channels="1"\s*/>',
-            '<Audio codec="aac"\n                   bitRate="96000"\n                   sampleRate="44100"\n                   channels="1" />',
-            chunk,
-        )
-
-    part0 = upgrade_aac(part0)
-    part1 = upgrade_aac(part1)
-    part1 = re.sub(r'\s*<EncoderProfile\s+quality="(?:720p|1080p|timelapse720p|timelapse1080p)"[^>]*>.*?</EncoderProfile>', '', part1, flags=re.S)
-    part1 = re.sub(
-        r'(<Video\s+codec="h264"\s+bitRate=")\d+("\s+width=")(?:1280|1920)("\s+height=")(?:720|1080)(")',
-        r'\g<1>1500000\g<2>640\g<3>480\g<4>',
-        part1,
-    )
-    part1 = re.sub(
-        r'(<Video\s+codec="h264"\s+bitRate=")3000000("\s+width="640"\s+height="480")',
-        r'\g<1>1500000\g<2>',
-        part1,
-    )
-    out = part0 + part1 + part2
-    ET.fromstring(out)
-    open(mp, "w", encoding="utf-8", newline="\n").write(out)
-    os.chmod(mp, 0o644)
-    print(f"Patched {mp} (cameraId=1 max=640x480, AAC=44.1kHz/96kbps)")
-PY
+# Install Android 11 DTD-valid media_profiles_V1_0.xml for TR10RS1 dual cameras:
+# - cameraId="0" (rear OV2680): high/720p/480p/cif/qvga/qcif/low + AAC 44.1kHz/96kbps
+# - cameraId="1" (front GC0310, max 640x480): high/480p/cif/qvga/qcif/low (no bogus 720p/1080p) + AAC 44.1kHz/96kbps
+# Fixes Camera2 IllegalArgumentException ("Could not find supported video qualities") caused by missing media_profiles_V1_0.xml!
+sudo cp "$ROOT_DIR/system_mods/etc/media_profiles_V1_0.xml" "$VENDOR_PREFIX/etc/media_profiles_V1_0.xml"
+sudo cp "$ROOT_DIR/system_mods/etc/media_profiles_V1_0.xml" "$SYS_PREFIX/etc/media_profiles_V1_0.xml"
+sudo cp "$ROOT_DIR/system_mods/etc/media_profiles_V1_0.xml" "$SYS_PREFIX/etc/media_profiles.xml"
+sudo chmod 0644 "$VENDOR_PREFIX/etc/media_profiles_V1_0.xml" \
+                "$SYS_PREFIX/etc/media_profiles_V1_0.xml" \
+                "$SYS_PREFIX/etc/media_profiles.xml"
+if command -v xmllint >/dev/null 2>&1 && sudo test -f "$SYS_PREFIX/etc/media_profiles_V1_0.dtd"; then
+  sudo xmllint --noout --dtdvalid "$SYS_PREFIX/etc/media_profiles_V1_0.dtd" "$VENDOR_PREFIX/etc/media_profiles_V1_0.xml"
+  echo "Verified media_profiles_V1_0.xml against Android 11 DTD!"
+fi
 
 # Install Kernel 6.6 LTS modules (stripped)
 sudo rm -rf "$KERNEL_OUT/modules/lib/modules/"*/build "$KERNEL_OUT/modules/lib/modules/"*/source
@@ -799,11 +788,28 @@ if ! sudo test -s "$SYS_PREFIX/lib/firmware/intel/fw_sst_0f28.bin"; then
   sudo chmod 0644 "$SYS_PREFIX/lib/firmware/intel/fw_sst_0f28.bin"
   rm -f "$WORK_DIR/fw_sst_0f28.bin"
 fi
+# Guarantee Wi-Fi regulatory.db + regulatory.db.p7s (fixes cfg80211 Direct firmware load -2 & ueventd spam every 3s)
+for regf in regulatory.db regulatory.db.p7s; do
+  if ! sudo test -s "$SYS_PREFIX/lib/firmware/$regf"; then
+    curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
+      "https://git.kernel.org/pub/scm/linux/kernel/git/wens/wireless-regdb.git/plain/$regf" \
+      -o "$WORK_DIR/$regf" || \
+    curl -fL --retry 5 --retry-delay 3 --retry-all-errors \
+      "https://raw.githubusercontent.com/sforshee/wireless-regdb/master/$regf" \
+      -o "$WORK_DIR/$regf"
+    sudo cp "$WORK_DIR/$regf" "$SYS_PREFIX/lib/firmware/$regf"
+    sudo cp "$WORK_DIR/$regf" "$VENDOR_PREFIX/firmware/$regf"
+    sudo chmod 0644 "$SYS_PREFIX/lib/firmware/$regf" "$VENDOR_PREFIX/firmware/$regf"
+    rm -f "$WORK_DIR/$regf"
+  fi
+done
 sudo test -s "$SYS_PREFIX/lib/firmware/rtlwifi/rtl8723bs_nic.bin" || { echo "FATAL: rtlwifi/rtl8723bs_nic.bin missing!" >&2; exit 1; }
 sudo test -s "$SYS_PREFIX/lib/firmware/intel/fw_sst_0f28.bin" || { echo "FATAL: intel/fw_sst_0f28.bin missing!" >&2; exit 1; }
 sudo test -s "$SYS_PREFIX/lib/firmware/shisp_2400b0_v21.bin" || { echo "FATAL: shisp_2400b0_v21.bin missing!" >&2; exit 1; }
 sudo test -s "$SYS_PREFIX/lib/firmware/rtl_bt/rtl8723bs_fw.bin" || { echo "FATAL: rtl_bt/rtl8723bs_fw.bin missing!" >&2; exit 1; }
 sudo test -s "$SYS_PREFIX/lib/firmware/goodix_9271_cfg.bin" || { echo "FATAL: goodix_9271_cfg.bin missing!" >&2; exit 1; }
+sudo test -s "$SYS_PREFIX/lib/firmware/regulatory.db" || { echo "FATAL: regulatory.db missing!" >&2; exit 1; }
+sudo test -s "$SYS_PREFIX/lib/firmware/regulatory.db.p7s" || { echo "FATAL: regulatory.db.p7s missing!" >&2; exit 1; }
 
 # 2) Remove unused graphics stacks (SwiftShader, ANGLE, Vulkan, non-Bay-Trail DRI drivers)
 # KEEP Intel Bay Trail Gen7 drivers: i965_dri.so, i965_drv_video.so, and crocus_dri.so (plus gallium_dri.so if crocus exists!)
@@ -1216,7 +1222,7 @@ mkbootimg \
   --ramdisk_offset 0x02000000 \
   --tags_offset 0x00000100 \
   --pagesize 2048 \
-  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 quiet loglevel=0 console=ttyS0,115200n8 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 drm.vblankoffdelay=1 GRALLOC=gbm" \
+  --cmdline "nokaslr mitigations=off audit=0 nmi_watchdog=0 quiet loglevel=0 vt.global_cursor_default=0 reboot=efi,warm security=selinux androidboot.selinux=permissive androidboot.hardware=TR10RS1_1 ROOT=/dev/mmcblk2p15 DATA=mmcblk2p16 SETUPWIZARD=0 androidboot.spid=0000:0000:0000:0007:0000:0007 androidboot.serialno=01234567890123456789 panic=40 i915.modeset=1 drm.vblankoffdelay=1 GRALLOC=gbm" \
   --output "$RELEASE_DIR/boot.img"
 
 cp "$ROOT_DIR/flash/partition.tbl" "$RELEASE_DIR/partition.tbl"
