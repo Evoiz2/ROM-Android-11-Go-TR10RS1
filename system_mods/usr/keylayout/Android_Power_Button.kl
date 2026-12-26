@@ -1,0 +1,4 @@
+# Prevent Android-x86 SystemSuspend (/dev/uinput "Android Power Button") synthetic KEY_POWER (116)
+# from immediately re-sleeping TR10RS1 after the real hardware axp20x-pek power button wakes S0i3.
+key 116   WAKEUP
+key 143   WAKEUP

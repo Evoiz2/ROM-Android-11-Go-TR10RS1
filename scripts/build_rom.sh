@@ -566,6 +566,9 @@ sudo cp "$ROOT_DIR/system_mods/firmware/goodix_9271_cfg.bin" "$VENDOR_PREFIX/fir
 sudo chmod 0644 "$SYS_PREFIX/lib/firmware/goodix_9271_cfg.bin" "$SYS_PREFIX/etc/firmware/goodix_9271_cfg.bin" "$VENDOR_PREFIX/firmware/goodix_9271_cfg.bin"
 sudo cp "$ROOT_DIR/system_mods/usr/idc/"*.idc "$SYS_PREFIX/usr/idc/"
 sudo chmod 0644 "$SYS_PREFIX/usr/idc/"*.idc
+sudo mkdir -p "$SYS_PREFIX/usr/keylayout"
+sudo cp "$ROOT_DIR/system_mods/usr/keylayout/"*.kl "$SYS_PREFIX/usr/keylayout/"
+sudo chmod 0644 "$SYS_PREFIX/usr/keylayout/"*.kl
 
 # Fix Intel Bay Trail SST audio XRUN death-loop (start_threshold 1024 -> 2048) if audio.primary.x86.so matches
 sudo python3 - "$ROOTFS" <<'PY'

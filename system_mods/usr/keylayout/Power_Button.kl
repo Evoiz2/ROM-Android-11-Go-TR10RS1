@@ -1,0 +1,3 @@
+# Prevent ACPI LNXPWRBN ("Power Button") duplicate KEY_POWER (116) from fighting axp20x-pek on TR10RS1.
+key 116   WAKEUP
+key 143   WAKEUP
