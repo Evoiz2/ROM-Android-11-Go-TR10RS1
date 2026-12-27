@@ -72,7 +72,8 @@ while [ $i -lt 60 ]; do
             settings put global device_idle_constants "light_after_inactive_to=120000,light_pre_idle_to=180000,light_idle_to=300000,inactive_to=300000,sensing_to=60000,locating_to=15000,motion_inactive_to=180000,idle_after_inactive_to=300000"
             settings put system screen_off_timeout 60000
             settings put system accelerometer_rotation 1
-            # Tema oscuro por defecto en primer arranque (contraste nítido en Quick Settings; cambiable en Ajustes)
+            # Tema oscuro por defecto desde el primer arranque (junto a config_defaultNightMode=2 en RRO)
+            settings put secure ui_night_mode 2
             cmd uimode night yes >/dev/null 2>&1 || true
             setprop persist.sys.timezone America/Caracas
             settings put global tr10rs1_a11_init 1

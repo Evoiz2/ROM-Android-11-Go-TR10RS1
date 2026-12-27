@@ -9,6 +9,8 @@
     <bool name="config_enableWallpaperService">true</bool>
     <bool name="config_dozeAfterScreenOff">false</bool>
     <bool name="config_enableAutoPowerModes">true</bool>
+    <!-- Tema oscuro nativo desde el primer arranque (MODE_NIGHT_YES = 2) -->
+    <integer name="config_defaultNightMode">2</integer>
 
     <!-- Desbloquear rotación automática (Bliss OS 14 activa config_forceDefaultOrientation=true por defecto) -->
     <bool name="config_forceDefaultOrientation">false</bool>
