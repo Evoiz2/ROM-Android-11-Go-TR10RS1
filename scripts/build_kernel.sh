@@ -279,11 +279,22 @@ if "TR10RS1_VLV_EDP_EXT_PWM" not in s3:
         "\t\tpanel->backlight.level = panel->backlight.max;\n"
     )
     en0_new = (
-        "\t/* TR10RS1: keep backlight OFF across s2idle/i915_drm_resume when Android brightness == 0 */\n"
-        "\tif (panel->backlight.device && panel->backlight.device->props.brightness == 0) {\n"
-        "\t\tpanel->backlight.enabled = false;\n"
-        "\t\tpanel->backlight.device->props.power = FB_BLANK_POWERDOWN;\n"
-        "\t\treturn;\n"
+        "\t/* TR10RS1: keep backlight OFF across s2idle/i915_drm_resume when Android brightness == 0;\n"
+        "\t * if userspace already wrote a target brightness to bd->props.brightness while blocked on\n"
+        "\t * connection_mutex during eDP link training, sync panel->backlight.level from it instead\n"
+        "\t * of clobbering it to panel->backlight.max (100%). */\n"
+        "\tif (panel->backlight.device) {\n"
+        "\t\tu32 user_bl = READ_ONCE(panel->backlight.device->props.brightness);\n\n"
+        "\t\tif (user_bl == 0) {\n"
+        "\t\t\tpanel->backlight.enabled = false;\n"
+        "\t\t\tpanel->backlight.device->props.power = FB_BLANK_POWERDOWN;\n"
+        "\t\t\treturn;\n"
+        "\t\t}\n"
+        "\t\tif (panel->backlight.level <= panel->backlight.min)\n"
+        "\t\t\tpanel->backlight.level = scale(user_bl, 0,\n"
+        "\t\t\t\t\t\t       panel->backlight.device->props.max_brightness,\n"
+        "\t\t\t\t\t\t       panel->backlight.min,\n"
+        "\t\t\t\t\t\t       panel->backlight.max);\n"
         "\t}\n\n"
         "\tif (panel->backlight.level <= panel->backlight.min) {\n"
         "\t\tpanel->backlight.level = panel->backlight.max;\n"
@@ -2766,8 +2777,34 @@ if "TR10RS1_PM_PREP_NETLINK" not in s37c:
     )
     assert sn37_old in s37c, "os_intfs.c rtw_suspend_normal needle not found"
     s37c = s37c.replace(sn37_old, sn37_new, 1)
+
+    roam37_old = (
+        "\tif (rtw_chk_roam_flags(padapter, RTW_ROAM_ON_RESUME)) {\n"
+        "\t\tif (check_fwstate(pmlmepriv, WIFI_STATION_STATE)\n"
+        "\t\t\t&& check_fwstate(pmlmepriv, _FW_LINKED)) {\n"
+        "\t\t\trtw_set_to_roam(padapter, 1);\n"
+        "\t\t}\n"
+        "\t}"
+    )
+    roam37_new = (
+        "\t/* TR10RS1_SUSPEND_DISCO: never set to_roam=1 on suspend, otherwise rtw_indicate_disconnect()\n"
+        "\t * skips cfg80211_disconnected() and leaves wdev->connected stuck true (-EALREADY on resume). */\n"
+        "\trtw_set_to_roam(padapter, 0);"
+    )
+    assert roam37_old in s37c, "os_intfs.c rtw_suspend_free_assoc_resource roam needle not found"
+    s37c = s37c.replace(roam37_old, roam37_new, 1)
+
+    car37_old = "\tnetif_device_attach(pnetdev);\n\tnetif_carrier_on(pnetdev);"
+    car37_new = (
+        "\tnetif_device_attach(pnetdev);\n"
+        "\tif (check_fwstate(pmlmepriv, _FW_LINKED))\n"
+        "\t\tnetif_carrier_on(pnetdev);"
+    )
+    assert car37_old in s37c, "os_intfs.c rtw_resume_process_normal carrier needle not found"
+    s37c = s37c.replace(car37_old, car37_new, 1)
+
     open(p37c, "w", encoding="utf-8", newline="\n").write(s37c)
-    print("Patched drivers/staging/rtl8723bs/os_dep/os_intfs.c (skip NETLINK disconnect inside dpm_suspend)")
+    print("Patched drivers/staging/rtl8723bs/os_dep/os_intfs.c (pre-freeze disconnect + fix cfg80211 -EALREADY on resume)")
 
 p37d = "drivers/staging/rtl8723bs/os_dep/sdio_intf.c"
 s37d = open(p37d, "r", encoding="utf-8").read()
@@ -2854,8 +2891,22 @@ if "TR10RS1_PM_PREP_NETLINK" not in s37e:
     )
     assert cn37_old in s37e, "ioctl_cfg80211.c connect needle not found"
     s37e = s37e.replace(cn37_old, cn37_new, 1)
+
+    dc37_old = (
+        "\tif (!padapter->mlmepriv.not_indic_disco) {\n"
+        "\t\tif (check_fwstate(&padapter->mlmepriv, _FW_LINKED)) {\n"
+        "\t\t\tcfg80211_disconnected(padapter->pnetdev, 0,"
+    )
+    dc37_new = (
+        "\tif (!padapter->mlmepriv.not_indic_disco) {\n"
+        "\t\tif (check_fwstate(&padapter->mlmepriv, _FW_LINKED) || pwdev->connected) {\n"
+        "\t\t\tcfg80211_disconnected(padapter->pnetdev, 0,"
+    )
+    assert dc37_old in s37e, "ioctl_cfg80211.c indicate_disconnect needle not found"
+    s37e = s37e.replace(dc37_old, dc37_new, 1)
+
     open(p37e, "w", encoding="utf-8", newline="\n").write(s37e)
-    print("Patched drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c (block scan/connect during suspend prep)")
+    print("Patched drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c (suspend prep guard + pwdev->connected disconnect)")
 
 # 38) Android 11 lmkd /proc/zoneinfo compatibility on Linux 6.6 (mm/vmstat.c):
 #     Linux 5.9+ split workingset_refault into workingset_refault_anon and workingset_refault_file,
