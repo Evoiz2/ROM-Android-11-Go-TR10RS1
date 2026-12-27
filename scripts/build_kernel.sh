@@ -2794,15 +2794,6 @@ if "TR10RS1_PM_PREP_NETLINK" not in s37c:
     assert roam37_old in s37c, "os_intfs.c rtw_suspend_free_assoc_resource roam needle not found"
     s37c = s37c.replace(roam37_old, roam37_new, 1)
 
-    car37_old = "\tnetif_device_attach(pnetdev);\n\tnetif_carrier_on(pnetdev);"
-    car37_new = (
-        "\tnetif_device_attach(pnetdev);\n"
-        "\tif (check_fwstate(pmlmepriv, _FW_LINKED))\n"
-        "\t\tnetif_carrier_on(pnetdev);"
-    )
-    assert car37_old in s37c, "os_intfs.c rtw_resume_process_normal carrier needle not found"
-    s37c = s37c.replace(car37_old, car37_new, 1)
-
     open(p37c, "w", encoding="utf-8", newline="\n").write(s37c)
     print("Patched drivers/staging/rtl8723bs/os_dep/os_intfs.c (pre-freeze disconnect + fix cfg80211 -EALREADY on resume)")
 
