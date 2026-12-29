@@ -56,6 +56,8 @@ while [ $i -lt 60 ]; do
         settings put global adb_enabled 1
         settings put global development_settings_enabled 1
         settings put global enable_freeform_support 0
+        # Evitar apertura accidental de Cámara por doble toque/rebote en botón Power
+        settings put secure camera_double_tap_power_gesture_disabled 1
         if [ "$(settings get global tr10rs1_a11_init)" != "1" ]; then
             settings put global window_animation_scale 0.35
             settings put global transition_animation_scale 0.35
