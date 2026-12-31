@@ -59,9 +59,9 @@ while [ $i -lt 60 ]; do
         # Evitar apertura accidental de Cámara por doble toque/rebote en botón Power
         settings put secure camera_double_tap_power_gesture_disabled 1
         if [ "$(settings get global tr10rs1_a11_init)" != "1" ]; then
-            settings put global window_animation_scale 0.35
-            settings put global transition_animation_scale 0.35
-            settings put global animator_duration_scale 0.40
+            settings put global window_animation_scale 0.25
+            settings put global transition_animation_scale 0.25
+            settings put global animator_duration_scale 0.35
             settings put global webview_multiprocess 0
             settings put global activity_manager_constants "max_cached_processes=1,content_provider_retain_time=5000,service_max_inactivity=300000"
             settings put secure location_mode 0
@@ -87,6 +87,14 @@ while [ $i -lt 60 ]; do
             settings put global activity_manager_constants "max_cached_processes=1,content_provider_retain_time=5000,service_max_inactivity=300000"
             settings put global wifi_connected_mac_randomization_enabled 0
             settings put global tr10rs1_a11_init_v2 1
+        fi
+        if [ "$(settings get global tr10rs1_a11_init_v3)" != "1" ]; then
+            settings put global window_animation_scale 0.25
+            settings put global transition_animation_scale 0.25
+            settings put global animator_duration_scale 0.35
+            settings put secure screensaver_enabled 0
+            settings put global wifi_networks_available_notification_on 0
+            settings put global tr10rs1_a11_init_v3 1
         fi
         # Desactivar USAP pool (elimina 18 procesos usap64/usap32 ociosos = ~45-60 MB RAM real)
         device_config put runtime_native usap_pool_enabled false >/dev/null 2>&1 || true
@@ -154,6 +162,12 @@ setprop service.adb.tcp.port 5555
 iw dev wlan0 set power_save off 2>/dev/null || true
 # Reaplicar power_save off tras asociación inicial de wpa_supplicant (evita caídas en RTL8723BS)
 (sleep 15; iw dev wlan0 set power_save off 2>/dev/null || true; sleep 25; iw dev wlan0 set power_save off 2>/dev/null || true) &
+# Limpiar WdtCounter UEFI (evita acumulación del contador del watchdog de BIOS)
+if [ -d /sys/firmware/efi/efivars ]; then
+    mount -t efivarfs efivarfs /sys/firmware/efi/efivars 2>/dev/null || true
+    WDT_VAR="/sys/firmware/efi/efivars/WdtCounter-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
+    [ -e "$WDT_VAR" ] && printf '\x07\x00\x00\x00\x00\x00\x00\x00' > "$WDT_VAR" 2>/dev/null || true
+fi
 if [ "$(getprop persist.sys.nativebridge)" != "1" ]; then
     setprop persist.sys.nativebridge 1
 fi
